@@ -22,7 +22,8 @@ At the end, we evaluate our model on the provided validation set (143 images) us
 \end{figure}
 
 \paragraph{Candidate Architectures}
-For our baseline, we train a CNN from random initialization, without using pretrained weights.
+\textit{First Candidate: }
+For our baseline, we train a CNN implemented in PyTorch from random initialization, without using pretrained weights.
 The input is a $128\times128$ RGB image.
 The network has five convolutional layers with 25, 50, 75, 100 and 125 filters, respectively, of size $3\times3$, which slide over the
 input with stride 1 and padding 1.
