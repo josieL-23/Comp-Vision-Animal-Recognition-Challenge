@@ -3,18 +3,17 @@
 \label{sec:method}
 
 \paragraph{Coarse plan}
-The plan is to start by feeding our training set to an object detector (Figure 1).
+The plan is to start by feeding each input image to an object detector (Figure 1).
 For this we will use an off-the-shelf detector \TODO{EYA}.
 If the detector does not find any cat or dog in an image, the system returns -1.
-Otherwise, we cut out the animal from the image using the bounding box from the detector.
-If several cats or dogs are found, we keep the largest one. Then we process the cropped image: we resize it to the input size of
-our CNN and normalize it.
-After that we feed the image to our CNN.
-The CNN has 21 outputs: one for each of the 20 target breeds and one reject output, which is the class of cats and dogs from
-breeds that are not among our 20 target classes.
-If the CNN chooses the reject output, our system returns -1.
+Otherwise, we cut out each detected cat and dog from the image using its bounding box from the detector.
+Then we process each cropped image: we resize it to the input size of our CNN and normalize it.
+After that we feed each crop to our CNN.
+The CNN has 21 outputs: one for each of the 20 target breeds and one reject output for other cat and dog breeds and
+anything wrongly detected as a cat or dog.
+If the CNN chooses the reject output for all crops, our system returns -1.
+If several crops are not rejected, we keep the largest one by bounding box area and return its breed.
 At the end, we evaluate our model on the provided validation set (143 images) using \TODO{Josephine}.
-
 \begin{figure}[h!]
   \centering
   \includegraphics[width=\linewidth]{pipeline.pdf}
@@ -23,7 +22,7 @@ At the end, we evaluate our model on the provided validation set (143 images) us
 \end{figure}
 
 \paragraph{Candidate Architectures}
-for our baseline, we train a CNN from random initialization, without using pretrained weights.
+For our baseline, we train a CNN from random initialization, without using pretrained weights.
 The input is a $128\times128$ RGB image.
 The network has five convolutional layers with 25, 50, 75, 100 and 125 filters, respectively, of size $3\times3$, which slide over the
 input with stride 1 and padding 1.
