@@ -46,7 +46,7 @@ def label_for(breed):
     breed = breed.lower()
     if breed in CLASS_TO_LABEL:
         return CLASS_TO_LABEL[breed]
-    if breed in HARD_NEGATIVES:
+    if breed in HARD_NEGATIVES or breed == "other":
         return OTHER_LABEL
     return None
 
@@ -76,9 +76,25 @@ def scan_imagenet_dalmatian():
     return [(path, "Dalmatian", "imagenet") for path in paths]
 
 
+def scan_imagenet_breeds():
+    """ImageNet: extra target-breed images not in Stanford; breed is the folder name, e.g. golden_retriever."""
+    images = []
+    for folder in sorted((RAW_DIR / "imagenet_breeds").glob("*/")):
+        for path in sorted(folder.glob("*.jpg")):
+            images.append((path, folder.name, "imagenet"))
+    return images
+
+
+def scan_imagenet_other():
+    """ImageNet: non-cat/dog animals and objects (red panda, pizza, ...), all label 20."""
+    paths = sorted((RAW_DIR / "imagenet_other").glob("*/*.jpg"))
+    return [(path, "other", "imagenet") for path in paths]
+
+
 def main():
     """Label every raw image and print how many images each source has per label."""
-    all_images = scan_oxford() + scan_stanford() + scan_imagenet_dalmatian()
+    all_images = (scan_oxford() + scan_stanford() + scan_imagenet_dalmatian()
+                  + scan_imagenet_breeds() + scan_imagenet_other())
     sources = ["oxford", "stanford", "imagenet"]
 
     counts = Counter()
@@ -93,7 +109,7 @@ def main():
         else:
             counts[(label, source)] += 1
 
-    names = CLASSES + ["other (hard neg.)"]
+    names = CLASSES + ["other"]
     print(f"{'label':>5}  {'class':<20}" + "".join(f"{s:>11}" for s in sources) + f"{'total':>8}")
     for label, name in enumerate(names):
         row = [counts[(label, s)] for s in sources]
