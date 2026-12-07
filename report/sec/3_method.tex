@@ -3,11 +3,17 @@
 
 \paragraph{Coarse plan}
 The plan is to start by feeding each input image to an object detector (Figure 1).
-For this we will use an off-the-shelf detector \TODO{EYA}.
+For this we will use an off-the-shelf detector: YOLO26m~\cite{yolo26}, pretrained on COCO~\cite{coco}.
+We choose it because COCO already contains the classes \emph{cat} and \emph{dog}, so we do not need 
+to fine-tune it. It is also accurate (53.1 mAP on COCO) and fast (about 0.2\,s per image on a CPU 
+with ONNX), well below the limit of 5\,s per image. We keep only cat and dog detections and use a 
+low confidence threshold, which we will tune on the validation set. The reason is that our CNN can 
+still reject a false detection, but it cannot recover an animal that the detector missed.
 If the detector does not find any cat or dog in an image, the system returns -1.
 Otherwise, we cut out each detected cat and dog from the image using its bounding box from the detector.
 Then we process each cropped image: we resize it to the input size of our CNN and normalize it.
-After that we feed each crop to our CNN.
+After that we feed each crop to our CNN, which outputs a probability distribution over the 
+20 target breeds and a reject class for all other breeds.
 The CNN has 21 outputs: one for each of the 20 target breeds and one reject output for other cat and dog breeds and
 anything wrongly detected as a cat or dog.
 If the CNN chooses the reject output for all crops, our system returns -1.
