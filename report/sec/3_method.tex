@@ -1,0 +1,47 @@
+
+\section{Approach}\label{sec:method}
+
+\paragraph{Coarse plan}
+The plan is to start by feeding each input image to an object detector (Figure 1).
+For this we will use an off-the-shelf detector: YOLO26m~\cite{yolo26}, pretrained on COCO~\cite{coco}.
+We choose it because COCO already contains the classes \emph{cat} and \emph{dog}, so we do not need 
+to fine-tune it. It is also accurate (53.1 mAP on COCO) and fast (about 0.2\,s per image on a CPU 
+with ONNX), well below the limit of 5\,s per image. We keep only cat and dog detections and use a 
+low confidence threshold, which we will tune on the validation set. The reason is that our CNN can 
+still reject a false detection, but it cannot recover an animal that the detector missed.
+If the detector does not find any cat or dog in an image, the system returns -1.
+Otherwise, we cut out each detected cat and dog from the image using its bounding box from the detector.
+Then we process each cropped image: we resize it to the input size of our CNN and normalize it.
+After that we feed each crop to our CNN, which outputs a probability distribution over the 
+20 target breeds and a reject class for all other breeds.
+The CNN has 21 outputs: one for each of the 20 target breeds and one reject output for other cat and dog breeds and
+anything wrongly detected as a cat or dog.
+If the CNN chooses the reject output for all crops, our system returns -1.
+If several crops are not rejected, we keep the largest one by bounding box area and return its breed.
+At the end, we evaluate our model on the provided validation set (143 images) using \TODO{Josephine}.
+\begin{figure}[h!]
+  \centering
+  \includegraphics[width=\linewidth]{pipeline.pdf}
+  \caption{Planned pipeline}\label{fig:pipeline}
+\end{figure}
+
+\paragraph{Candidate Architectures}
+\textit{First Candidate: }
+For our baseline, we train a CNN implemented in PyTorch from random initialization, without using pretrained weights.
+The input is a $128\times128$ RGB image.
+The network has five convolutional layers with 25, 50, 75, 100 and 125 filters, respectively, of size $3\times3$, which slide over the
+input with stride 1 and padding 1.
+Each convolutional layer is followed by a ReLU function and a $2\times2$ max pooling.
+In the first layer, each filter has one $3\times3$ kernel for each color channel, so the filter has size $3\times3\times3$.
+At each position, every kernel computes a dot product with the patch of its color channel, and the three results are added together
+with a bias into one output value.
+This way, each filter produces one feature map.
+The deeper layers work the same way, but their input channels are the feature maps of the previous layer.
+We expect the first layers to learn edges and color blobs, the middle layers textures such as fur patterns, and the last layers parts
+such as the shape of the ears or the face~\cite{zeiler2014visualizing}.
+After the last layer, we get 125 feature maps of size $4\times4$, which we flatten into 2{,}000 values.
+These go into a fully connected hidden layer with 128 neurons, followed by a ReLU function.
+The output layer has 21 neurons, followed by a softmax that gives one probability for each of the 20 target breeds and for the reject
+class.
+In total, the baseline has about 0.48 million parameters.
+

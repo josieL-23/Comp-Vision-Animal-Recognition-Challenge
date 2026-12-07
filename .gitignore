@@ -2,3 +2,13 @@ data/*
 !data/validation/
 .venv/
 __pycache__/
+*.aux
+*.bbl
+*.blg
+*.brf
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+report/main.pdf
