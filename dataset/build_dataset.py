@@ -1,11 +1,15 @@
-"""Build the labelled training set from data/raw/ (currently: label mapping + coverage table)."""
+"""Label every image in data/raw/, remove duplicates and save the labels to data/all_labels.csv."""
 
 import ast
-from collections import Counter
+import csv
+import hashlib
+from collections import Counter, defaultdict
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-RAW_DIR = REPO_ROOT / "data" / "raw"
+DATA_DIR = REPO_ROOT / "data"
+RAW_DIR = DATA_DIR / "raw"
+LABELS_CSV = DATA_DIR / "all_labels.csv"
 OTHER_LABEL = 20
 
 
@@ -91,13 +95,44 @@ def scan_imagenet_other():
     return [(path, "other", "imagenet") for path in paths]
 
 
+def remove_duplicates(labelled):
+    """Same photo twice: keep one copy if the labels agree, drop all copies if they contradict."""
+    by_hash = defaultdict(list)
+    for item in labelled:
+        by_hash[hashlib.sha256(item[0].read_bytes()).hexdigest()].append(item)
+
+    kept, dropped_copies, dropped_conflicts = [], 0, 0
+    for copies in by_hash.values():
+        labels = {label for _, label, _ in copies}
+        if len(labels) > 1:
+            dropped_conflicts += len(copies)  # e.g. same photo as Siberian Husky (17) and Eskimo dog (20)
+            for path, label, _ in copies:
+                print(f"  conflicting labels, dropped: {path.relative_to(DATA_DIR)} (label {label})")
+        else:
+            kept.append(copies[0])
+            dropped_copies += len(copies) - 1
+    print(f"duplicates: {dropped_copies} extra copies dropped, {dropped_conflicts} images with conflicting labels dropped")
+    return kept
+
+
+def write_labels(labelled):
+    """Write one row per image to data/all_labels.csv (path relative to data/)."""
+    names = CLASSES + ["other"]
+    with open(LABELS_CSV, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["path", "label", "class", "source"])
+        for path, label, source in sorted(labelled, key=lambda item: (item[1], str(item[0]))):
+            writer.writerow([path.relative_to(DATA_DIR).as_posix(), label, names[label], source])
+    print(f"wrote {len(labelled)} labelled images to {LABELS_CSV.relative_to(REPO_ROOT)}")
+
+
 def main():
-    """Label every raw image and print how many images each source has per label."""
+    """Label every raw image, remove duplicates, save data/all_labels.csv and print the counts per label."""
     all_images = (scan_oxford() + scan_stanford() + scan_imagenet_dalmatian()
                   + scan_imagenet_breeds() + scan_imagenet_other())
     sources = ["oxford", "stanford", "imagenet"]
 
-    counts = Counter()
+    labelled = []
     seen_breeds = set()
     ignored = Counter()
 
@@ -107,8 +142,12 @@ def main():
         if label is None:
             ignored[source] += 1
         else:
-            counts[(label, source)] += 1
+            labelled.append((path, label, source))
 
+    labelled = remove_duplicates(labelled)
+    write_labels(labelled)
+
+    counts = Counter((label, source) for _, label, source in labelled)
     names = CLASSES + ["other"]
     print(f"{'label':>5}  {'class':<20}" + "".join(f"{s:>11}" for s in sources) + f"{'total':>8}")
     for label, name in enumerate(names):

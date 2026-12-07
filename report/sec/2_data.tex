@@ -1,0 +1,65 @@
+\section{Data}\label{sec:data}
+
+\paragraph{Sources}
+No public dataset covers all 20 target breeds, so we combine three.
+Oxford-IIIT Pet\footnote{\url{https://www.robots.ox.ac.uk/~vgg/data/pets/}} provides the 10 cat breeds and Beagle, Pug, Boxer, Shiba Inu and Samoyed (200 images each).
+Stanford Dogs\footnote{\url{http://vision.stanford.edu/aditya86/ImageNetDogs/}}, which is built from ImageNet, contributes 151--218 further images each
+of Beagle, Pug, Boxer and Samoyed, and is our only source for Siberian Husky (192 images) and for Golden Retriever, German Shepherd and
+Rottweiler (150--152 images each).
+Counting the files showed that Dalmatian is in neither dataset.
+We therefore take Dalmatian and further Golden Retriever, German Shepherd and Rottweiler images from
+ImageNet-1k\footnote{\url{https://www.image-net.org/}; per-class copies used: \url{https://huggingface.co/mlnomad}}.
+Because Stanford Dogs is a subset of ImageNet, we skip every ImageNet image whose ID already appears in Stanford Dogs
+(all 454 Stanford images of these three breeds were found again; sample pairs are byte-identical), so no photo is used twice.
+We rejected two other candidate sources: images.cv (unclear origin, no per-image sources) and Caltech-101 (67 small, edited Dalmatian
+images whose different style could become a shortcut for the class).
+
+\paragraph{Reject class}
+For training we add a 21st class ``other'', mapped to $-1$ at inference.
+It contains 15 look-alike breeds that the CNN must learn to tell apart from the targets (hard negatives), \eg Alaskan Malamute vs.\
+Siberian Husky, Labrador vs.\ Golden Retriever, Russian Blue vs.\ Bombay, and 27 ImageNet classes of other animals and objects
+(8 images each) that the detector might pass to the CNN, \eg red panda, fox, wolf, llama, elephant, birds, shark, pizza and landscapes.
+
+\paragraph{Size and class balance}
+After labelling and duplicate removal, 9{,}335 target images (184 to 1{,}350 per breed) and 3{,}502 ``other'' images are available
+(Table~\ref{tab:data}).
+To avoid class imbalance, we plan to sample the same number of images per breed, 150, and to give the reject class the same share
+it has in the validation set (40 of 143 images, 28\%).
+This gives a training set of about 4{,}170 images: 3{,}000 target images (3.6\% per breed) and 1{,}170 ``other'' images (28\%).
+
+\begin{table}[t]
+  \centering\small
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Class & Available & Planned & Share \\
+    \midrule
+    10 cats (each)                     & 184--200     & 150 & 3.6\% \\
+    Beagle, Pug, Boxer, Samoyed$^\ast$  & 350--418   & 150 & 3.6\% \\
+    Shiba Inu / Siberian Husky         & 200 / 190    & 150 & 3.6\% \\
+    Golden Ret., Germ.\ Shep., Rottw.  & 1{,}349--1{,}350 & 150 & 3.6\% \\
+    Dalmatian                          & 1{,}350      & 150 & 3.6\% \\
+    \midrule
+    20 target breeds (total)           & 9{,}335      & 3{,}000 & 72\% \\
+    other (reject)                     & 3{,}502      & 1{,}170 & 28\% \\
+    \midrule
+    Total                              & 12{,}837     & 4{,}170 & 100\% \\
+    \bottomrule
+  \end{tabular}
+  \caption{Images available per class after labelling and duplicate removal, and the planned balanced training set.
+  $^\ast$Oxford-IIIT Pet plus Stanford Dogs.}
+  \label{tab:data}
+\end{table}
+
+\paragraph{Cleaning and leakage}
+We removed a duplicated copy of the Oxford images, skip non-image files, and keep the original JPEG files without resizing or augmentation,
+which belong to training.
+A byte-level comparison (SHA-256) of all labelled images found further duplicates inside the sources: we keep one copy of 23 repeated
+images (16 of them Oxford Bombay photos saved under several names) and drop 6 images that carry contradicting labels (two Stanford
+photos filed as both Siberian Husky and Eskimo Dog, one ImageNet photo filed as both German Shepherd and Rottweiler).
+The provided validation images are never used for training; a perceptual-hash check for near-duplicates between our training images
+and the validation set is planned.
+Our own train/validation split is made before any augmentation.
+Training images are not stored in our repository; a script downloads all sources, records the origin of every ImageNet image
+and writes one label file for all images.
+Oxford-IIIT Pet is licensed under CC BY-SA 4.0; Stanford Dogs and ImageNet may be used for non-commercial research and education.
