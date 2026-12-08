@@ -18,7 +18,8 @@ The CNN has 21 outputs: one for each of the 20 target breeds and one reject outp
 anything wrongly detected as a cat or dog.
 If the CNN chooses the reject output for all crops, our system returns -1.
 If several crops are not rejected, we keep the largest one by bounding box area and return its breed.
-At the end, we evaluate our model on the provided validation set (143 images) using \TODO{Josephine}.
+After training, we plan to evaluate our model on the provided validation set (143 images) through an application 
+of Gradient-weighted Class Activation Mapping and Occlusion Sensitivity.
 \begin{figure}[h!]
   \centering
   \includegraphics[width=\linewidth]{pipeline.pdf}
@@ -43,5 +44,6 @@ After the last layer, we get 125 feature maps of size $4\times4$, which we flatt
 These go into a fully connected hidden layer with 128 neurons, followed by a ReLU function.
 The output layer has 21 neurons, followed by a softmax that gives one probability for each of the 20 target breeds and for the reject
 class.
-In total, the baseline has about 0.48 million parameters.
+In total, the baseline has about 0.48 million parameters.\\
+\\\textit{Second Candidate: CNN with ResNet}
 
