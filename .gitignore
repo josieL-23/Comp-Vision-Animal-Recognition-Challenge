@@ -1,3 +1,7 @@
+data/*
+!data/validation/
+.venv/
+__pycache__/
 *.aux
 *.bbl
 *.blg
@@ -8,4 +12,3 @@
 *.out
 *.synctex.gz
 report/main.pdf
-data/
