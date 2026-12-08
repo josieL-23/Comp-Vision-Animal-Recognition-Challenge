@@ -2,7 +2,7 @@
 \section{Approach}\label{sec:method}
 
 \paragraph{Coarse plan}
-The plan is to start by feeding each input image to an object detector (Figure 1).
+The plan is to start by feeding each input image to an object detector (Figure~\ref{fig:pipeline}).
 For this we will use an off-the-shelf detector: YOLO26m~\cite{yolo26}, pretrained on COCO~\cite{coco}.
 We choose it because COCO already contains the classes \emph{cat} and \emph{dog}, so we do not need 
 to fine-tune it. It is also accurate (53.1 mAP on COCO) and fast (about 0.2\,s per image on a CPU 
@@ -11,14 +11,14 @@ low confidence threshold, which we will tune on the validation set. The reason i
 still reject a false detection, but it cannot recover an animal that the detector missed.
 If the detector does not find any cat or dog in an image, the system returns -1.
 Otherwise, we cut out each detected cat and dog from the image using its bounding box from the detector.
-Then we process each cropped image: we resize it to the input size of our CNN and normalize it.
-After that we feed each crop to our CNN, which outputs a probability distribution over the 
-20 target breeds and a reject class for all other breeds.
+Then we process each cropped image: we resize it to the input size of our CNN and normalize its pixel values to $[-1,1]$.
+After that we feed each crop to our CNN.
 The CNN has 21 outputs: one for each of the 20 target breeds and one reject output for other cat and dog breeds and
 anything wrongly detected as a cat or dog.
 If the CNN chooses the reject output for all crops, our system returns -1.
 If several crops are not rejected, we keep the largest one by bounding box area and return its breed.
-At the end, we evaluate our model on the provided validation set (143 images) using \TODO{Josephine}.
+After training, we plan to evaluate our model on the provided validation set (143 images) where we measure the precision, recall and F1-score of each of the 21 classes, as well as
+the accuracy, macro- and weighted-averages over all classes and then analyse the CNN's decisions with Grad-CAM and Occlusion Sensitivity.
 \begin{figure}[h!]
   \centering
   \includegraphics[width=\linewidth]{pipeline.pdf}
@@ -27,21 +27,20 @@ At the end, we evaluate our model on the provided validation set (143 images) us
 
 \paragraph{Candidate Architectures}
 \textit{First Candidate: }
-For our baseline, we train a CNN implemented in PyTorch from random initialization, without using pretrained weights.
-The input is a $128\times128$ RGB image.
-The network has five convolutional layers with 25, 50, 75, 100 and 125 filters, respectively, of size $3\times3$, which slide over the
-input with stride 1 and padding 1.
-Each convolutional layer is followed by a ReLU function and a $2\times2$ max pooling.
-In the first layer, each filter has one $3\times3$ kernel for each color channel, so the filter has size $3\times3\times3$.
-At each position, every kernel computes a dot product with the patch of its color channel, and the three results are added together
-with a bias into one output value.
-This way, each filter produces one feature map.
-The deeper layers work the same way, but their input channels are the feature maps of the previous layer.
+For our baseline, we train a CNN implemented in PyTorch from random initialization.
+We base its design on VGG-11~\cite{vgg}. 
+The input is a $224\times224$ RGB image.
+The CNN has eight convolutional layers with small $3\times3$ filters, which slide over the input with stride 1 and padding 1. The 
+number of filters doubles after each pooling step until it reaches 256, so the layers have 32, 64, 128, 128, 256, 256, 256 and 256 
+filters, respectively.
+This is half the number of filters of VGG-11, because our dataset is small and we expect our network to work with fewer parameters.
+Each convolutional layer is followed by batch normalization and a ReLU function, and as in VGG-11~\cite{vgg}, the first, second, fourth, sixth and eighth layers are also followed by a $2\times2$ max pooling.
+We use batch normalization to make training from random initialization more stable and faster.
 We expect the first layers to learn edges and color blobs, the middle layers textures such as fur patterns, and the last layers parts
 such as the shape of the ears or the face~\cite{zeiler2014visualizing}.
-After the last layer, we get 125 feature maps of size $4\times4$, which we flatten into 2{,}000 values.
-These go into a fully connected hidden layer with 128 neurons, followed by a ReLU function.
+After the last layer, we get 256 feature maps of size $7\times7$, which is 12{,}544 values in total. Instead of flattening them, we use global average pooling~\cite{nin}, so we average each feature map into one value, which gives 256 values. This reduces the risk of overfitting.
 The output layer has 21 neurons, followed by a softmax that gives one probability for each of the 20 target breeds and for the reject
 class.
-In total, the baseline has about 0.48 million parameters.
+In total, the baseline has about 2.3 million parameters.\\
+\\\textit{Second Candidate: CNN with ResNet}
 
