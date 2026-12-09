@@ -7,7 +7,7 @@ For this we will use an off-the-shelf detector: YOLO26m~\cite{yolo26}, pretraine
 We choose it because COCO already contains the classes \emph{cat} and \emph{dog}, so we do not need 
 to fine-tune it. It is also accurate (53.1 mAP on COCO) and fast (about 0.2\,s per image on a CPU 
 with ONNX), well below the limit of 5\,s per image. We keep only cat and dog detections and use a 
-low confidence threshold, which we will tune on the validation set. The reason is that our CNN can 
+low confidence threshold, which we will tune on the development set. The reason is that our CNN can 
 still reject a false detection, but it cannot recover an animal that the detector missed.
 If the detector does not find any cat or dog in an image, the system returns -1.
 Otherwise, we cut out each detected cat and dog from the image using its bounding box from the detector.
@@ -43,4 +43,3 @@ The output layer has 21 neurons, followed by a softmax that gives one probabilit
 class.
 In total, the baseline has about 2.3 million parameters.\\
 \\\textit{Second Candidate: CNN with ResNet}
-
