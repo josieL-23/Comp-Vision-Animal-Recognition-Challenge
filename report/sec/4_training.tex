@@ -1,7 +1,7 @@
 
 \section{Training Strategy}\label{sec:training}
 
-We train both candidates with supervised learning on the same data, 
+We train all three candidates with supervised learning on the same data, 
 so that we can compare them fairly. First, we split our 4,170 training 
 images into 85\% for training and 15\% for development, keeping the class 
 proportions equal in both parts. The development set shows us how well 
@@ -20,14 +20,14 @@ We minimize it using mini-batch stochastic gradient descent with a
 batch size of 32 and a momentum of 0.9, which makes the weight updates 
 more stable.
 
-The baseline is trained from random initialization with a learning rate 
-of 0.01 for at most 100 epochs. For the second candidate, we use 
-transfer learning: we take a ResNet-18~\cite{he2016resnet} pretrained 
-on ImageNet~\cite{deng2009imagenet} and replace its output layer with 
-a new one for our 21 classes. We first train only this new layer for 5 
-epochs with a learning rate of 0.01, and then fine-tune all layers for 
-up to 30 epochs with a smaller learning rate of 0.001, so that the 
-pretrained features are not destroyed.
+To measure only the effect of the architecture, we train all three candidates 
+from random initialization with identical settings: a learning rate of 0.01 for 
+at most 100 epochs. Since the data, augmentation, loss, optimizer and schedule are 
+the same, differences in their results can be attributed to the architecture. 
+Candidate~2 shows the effect of greater depth (13 instead of 8 convolutional layers), 
+and Candidate~3 shows whether residual connections~\cite{he2016resnet} make a deeper 
+network easier to train. All three use batch normalization, which keeps training from 
+random weights stable.
 
 After each epoch, we compute the macro-F1 score on the development set, 
 as it weights all 21 classes equally. If it does not improve for 5 
