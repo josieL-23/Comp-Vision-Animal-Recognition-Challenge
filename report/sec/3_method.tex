@@ -26,65 +26,49 @@ the accuracy, macro- and weighted-averages over all classes and then analyse the
 \end{figure}
 
 \subsection{Candidate Architectures}
-Performance degradation is a significant issue occurring within deeper CNNs. 
-Increasing the number of convolutional layers can results in worse training and 
-test errors compared to the neural networks shallower counterparts, despite
-the deeper neural network converging. This conflict can be mitigated through a Residual 
-Network (ResNet).~\cite{he2016resnet}.\\
-
-To meaningfully experience the advantages of a ResNet we will develop and 
-test 3 Candidate Architectures from random initialisation.\\
-\begin{itemize}
-\item Candidate Architecture 1 serves as a VGG-11-inspired baseline~\cite{vgg}.
-\item Candidate Architecture 2 increases the depth of this baseline using a VGG-16-inspired design~\cite{vgg}.
-\item Candidate Architecture 3 adopts a ResNet-18 architecture~\cite{he2016resnet}.\\
-\end{itemize}
-
-\textit{First Candidate: }
-For our baseline, we train a CNN implemented in PyTorch from random initialization.
-We base its design on VGG-11~\cite{vgg}. 
+\textit{First Candidate: VGG-11}
+For our baseline, we train a 8 convolutional layered CNN implemented in PyTorch from random initialization.
+Every convolutional layer also uses $3\times3$ filters with stride 1 and 
+padding 1 to preserve spatial dimensions and we base this design on VGG-11~\cite{vgg}. 
 The input is a $224\times224$ RGB image.
-The CNN has eight convolutional layers with small $3\times3$ filters, which slide over the input with stride 1 and padding 1. The 
-number of filters doubles after each pooling step until it reaches 256, so the layers have 32, 64, 128, 128, 256, 256, 256 and 256 
+The number of filters doubles after each pooling step until it reaches 256, 
+so the layers have 32, 64, 128, 128, 256, 256, 256 and 256 
 filters, respectively.
 This is half the number of filters of VGG-11, because our dataset is small and we expect our network to work with fewer parameters.
 Each convolutional layer is followed by batch normalization and a ReLU function, and as in VGG-11~\cite{vgg}, the first, second, fourth, sixth and eighth layers are also followed by a $2\times2$ max pooling.
 We use batch normalization to make training from random initialization more stable and faster.
 We expect the first layers to learn edges and color blobs, the middle layers textures such as fur patterns, and the last layers parts
 such as the shape of the ears or the face~\cite{zeiler2014visualizing}.
-After the last layer, we get 256 feature maps of size $7\times7$, which is 12{,}544 values in total. Instead of flattening them, we use global average pooling~\cite{nin}, so we average each feature map into one value, which gives 256 values. This reduces the risk of overfitting.
+After the last layer, we get 256 feature maps of size $7\times7$, which is 12{,}544 values in total.
+Instead of flattening them, we use global average pooling~\cite{nin}, so we average each feature map into one value, which gives 256 values. This reduces the risk of overfitting.
 The output layer has 21 neurons, followed by a softmax that gives one probability for each of the 20 target breeds and for the reject
 class.
-In total, the baseline has about 2.3 million parameters.
+In total, the baseline has about 2.3 million parameters.\\
 
-\textit{Second Candidate: } 
-We increase the depth of Candidate Architecture 1 by adding five convolutional layers,
-resulting in a total of thirteen convolutional layers and one final fully connected
-output layer. Every convolutional layer uses $3\times3$ filters with stride 1 and 
-padding 1 to preserve spatial dimensions. As in Candidate Architecture 1, each 
-convolutional layer is followed by batch normalization and a ReLU activation function.
-The classifier head remains unchanged. A $2\times2$ max pooling operation is applied
+\textit{Second Candidate: VGG-16} 
+We increase the depth of Candidate Architecture 1. We add five convolutional layers
+resulting in thirteen total convolutional layers and one final fully connected
+output layer.  A $2\times2$ max pooling operation is applied
 after each convolutional group, halving the spatial dimensions. This produces a
-VGG-16-inspired convolutional stack consisting of five groups of 2, 2, 3, 3 and 3
+VGG-16-inspired~\cite{simonyan2015deepconvolutionalnetworkslargescale} convolutional
+stack consisting of five groups of 2, 2, 3, 3 and 3
 convolutional layers with 32, 64, 128, 256 and 256 filters respectively.
-As in Candidate Architecture 1, these channel widths are half those used in the
-standard VGG-16 architecture. The final $7\times7\times256$ feature maps are
-reduced through global average pooling to 256 values and passed to a fully
-connected output layer containing 21 neurons, producing 21 logits.
-A softmax function converts these logits into class probabilities. 
-Candidate Architecture 2 contains approximately 3.7 million trainable parameters.
+As in Candidate Architecture 1, these channel widths are half those used in
+standard VGG-16. Similarly, the final $7\times7\times256$ feature maps are
+reduced to 256 values, passed to the fully 
+connected output layer, and converted into 21 class probabilities. 
+Candidate Architecture 2 contains approximately 3.7 million trainable parameters.\\
 
-\textit{Third Architecture: }
-Candidate Architecture 3 is a randomly initialized ResNet-18-style network~\cite{he2016resnet}.
-It is designed to investigate whether residual connections improve the training and
-performance of deeper CNNs on our dataset. The network begins with a $3\times3$ stem
-convolution containing 32 filters, matching the initial channel width used in
-Candidate Architectures 1 and 2. The stem convolution uses stride 2 and padding 1,
-and is followed by batch normalization, a ReLU activation function and a $3\times3$
-max pooling layer with stride 2. This reduces the spatial dimensions from 
-$224\times224$ to $56\times56$. The stem is followed by four residual stages with 
+\textit{Third Architecture: ResNet-18}
+Candidate Architecture 3 is a ResNet-18-style network~\cite{he2016resnet}.
+The network begins with a $3\times3$ stem convolution containing 32 filters,
+matching the initial channel width used in Candidate Architectures 1 and 2.
+The stem convolution uses stride 2 and padding 1, and is followed by batch
+normalization, a ReLU activation function and a $3\times3$ max pooling layer
+with stride 2. This reduces the spatial dimensions from $224\times224$ to 
+$56\times56$. The stem is followed by four residual stages with 
 channel widths of 32, 64, 128 and 256 filters. These are half the widths of the 
-standard ResNet-18 architecture, which uses 64, 128, 256 and 512 filters. 
+standard ResNet-18 architecture. 
 Each stage contains two residual blocks, and each residual block consists of 
 two $3\times3$ convolutional layers. Within each residual block, the input $x$ 
 passes through two convolution--batch normalization operations, with a 
@@ -102,13 +86,9 @@ with stride 2 followed by batch normalization. Stage 1 uses stride 1 and preserv
 the $56\times56$ spatial dimensions produced by the stem. The first residual block
 in Stages 2, 3 and 4 performs downsampling using a stride-2 convolution while
 simultaneously increasing the number of filters. These blocks therefore use 
-rojection shortcuts, whereas all remaining blocks use identity shortcuts. The final
+projection shortcuts, whereas all remaining blocks use identity shortcuts. The final
 $7\times7\times256$ feature maps are reduced through global average pooling to 256
-values and passed to a fully connected output layer containing 21 neurons. The
-resulting logits are converted into class probabilities using a softmax function.
-Compared with Candidate Architectures 1 and 2, Candidate Architecture 3 uses the
-same channel widths, batch normalization, ReLU activations and classifier head,
-but introduces residual shortcut connections and performs most spatial downsampling
-through stride-2 convolutions rather than repeated max pooling. Candidate 
-Architecture 3 contains approximately 2.8 million trainable parameters.
+values, passed to a fully connected output layer containing 21 neurons and converted
+into class probabilities using the softmax function.
+Candidate Architecture 3 contains approximately 2.8 million trainable parameters.
 
