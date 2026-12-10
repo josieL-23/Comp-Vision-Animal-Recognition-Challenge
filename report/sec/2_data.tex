@@ -1,48 +1,9 @@
 \section{Data}\label{sec:data}
 
-\paragraph{Sources}
-No public dataset covers all 20 target breeds, so we combine three (Table~\ref{tab:data}).
-Oxford-IIIT Pet provides the 10 cat breeds and Beagle, Pug, Boxer, Shiba Inu and Samoyed.
-Stanford Dogs adds further Beagle, Pug, Boxer and Samoyed images and provides Siberian Husky,
-Golden Retriever, German Shepherd and Rottweiler.
-Dalmatian is in neither dataset, so we take it, and further images of the last three breeds, from ImageNet-1k.
-Since Stanford Dogs is a subset of ImageNet, we skip every ImageNet image that already appears in Stanford Dogs.
-
-\paragraph{Reject class}
-The reject class (``other'', mapped to $-1$) contains 15 look-alike breeds as hard negatives,
-\eg Alaskan Malamute vs.\ Siberian Husky or Labrador vs.\ Golden Retriever, and 27 ImageNet classes
-of other animals and objects (8 images each), \eg fox, wolf, elephant and pizza.
-
-\paragraph{Size and class balance}
-After cleaning, 9{,}335 target images and 3{,}502 ``other'' images are available.
-To avoid class imbalance, we sample 150 images per breed and give the reject class the same share
-as in the validation set (28\%), which gives about 4{,}170 training images (Table~\ref{tab:data}).
-
-\begin{table}[t]
-  \centering\small
-  \setlength{\tabcolsep}{3.5pt}
-  \begin{tabular}{@{}lrrr@{}}
-    \toprule
-    Class & Available & Planned & Share \\
-    \midrule
-    10 cats (each)                     & 184--200     & 150 & 3.6\% \\
-    Beagle, Pug, Boxer, Samoyed$^\ast$  & 350--418   & 150 & 3.6\% \\
-    Shiba Inu / Siberian Husky         & 200 / 190    & 150 & 3.6\% \\
-    Golden Ret., Germ.\ Shep., Rottw.  & 1{,}349--1{,}350 & 150 & 3.6\% \\
-    Dalmatian                          & 1{,}350      & 150 & 3.6\% \\
-    \midrule
-    20 target breeds (total)           & 9{,}335      & 3{,}000 & 72\% \\
-    other (reject)                     & 3{,}502      & 1{,}170 & 28\% \\
-    \midrule
-    Total                              & 12{,}837     & 4{,}170 & 100\% \\
-    \bottomrule
-  \end{tabular}
-  \caption{Images available per class after labelling and duplicate removal, and the planned balanced training set.
-  $^\ast$Oxford-IIIT Pet plus Stanford Dogs.}
-  \label{tab:data}
-\end{table}
-
-\paragraph{Cleaning and leakage}
-We remove exact duplicates (byte-level comparison) and drop 6 images with contradicting labels.
-The provided validation images are never used for training, and we plan a perceptual-hash check
-for near-duplicates between our training images and the validation set. A script downloads all sources and writes one label file, so no training images are stored in our repository.
+Our task covers 20 target breeds of cats and dogs, plus an additional ``other'' class that is mapped to $-1$ at inference.
+No single public dataset covers all 20 breeds, and some datasets do not have enough images per breed for training and testing,
+so we combine three sources: Oxford-IIIT Pet, Stanford Dogs and ImageNet-1k.
+After cleaning, 12{,}837 labelled images are available: 9{,}335 target images (between 184 and 1{,}350 per breed) and 3{,}502 ``other'' images.
+To avoid class imbalance, we sample the same number of images for every target breed, 150 each, which gives 3{,}000 target images for training.
+The ``other'' class contains look-alike breeds (\eg Alaskan Malamute vs.\ Siberian Husky) and other animals and objects;
+we remove duplicate images and never train on the provided validation images.
