@@ -1,9 +1,25 @@
 \section{Data}\label{sec:data}
 
-Our task covers 20 target breeds of cats and dogs, plus an additional ``other'' class that is mapped to $-1$ at inference.
-No single public dataset covers all 20 breeds, and some datasets do not have enough images per breed for training and testing,
-so we combine three sources: Oxford-IIIT Pet, Stanford Dogs and ImageNet-1k.
-After cleaning, 12{,}837 labelled images are available: 9{,}335 target images (between 184 and 1{,}350 per breed) and 3{,}502 ``other'' images.
-To avoid class imbalance, we sample the same number of images for every target breed, 150 each, which gives 3{,}000 target images for training.
-The ``other'' class contains look-alike breeds (\eg Alaskan Malamute vs.\ Siberian Husky) and other animals and objects;
-we remove duplicate images and never train on the provided validation images.
+Since no public dataset covers all 20 target breeds, we combine three datasets.
+Oxford-IIIT Pet gives us the 10 cat breeds and five dog breeds (Beagle, Pug, Boxer, Samoyed and Shiba Inu).
+Stanford Dogs adds more images of these dog breeds and is our only source for Siberian Husky.
+ImageNet-1k gives us Dalmatian, which is missing from the other two, and most of our Golden Retriever,
+German Shepherd and Rottweiler images.
+Because Stanford Dogs is a subset of ImageNet, we skip ImageNet images that are already in Stanford Dogs.
+After removing duplicates, we have 9{,}334 target images (184 to 1{,}350 per breed).
+
+The reject class contains every image that does not show one of our 20 breeds.
+We fill it with 15 breeds that look like one of our target breeds, for example the Alaskan Malamute,
+which looks like our Siberian Husky, and with 27 ImageNet classes of other animals and objects, for example foxes or pizza.
+In total, this gives 3{,}502 reject images.
+
+From these images, we build a balanced training set.
+We take 150 images per breed, because our smallest breed has 184 images.
+We start with 750 reject images (20\% of the training set) and will increase or reduce this number depending on our evaluation.
+We do not pick the reject images at random, because most of them are look-alike breeds.
+Instead, we take all 216 images of other animals and objects and split the remaining 534 evenly over the 15 look-alike breeds.
+This gives a training set of 3{,}750 images, which we sample with a fixed random seed so that it can be reproduced.
+
+The provided validation set has 143 images, 40 of which belong to the reject class.
+We keep it for the final evaluation and never train on it.
+We also removed one training image that was almost identical to a validation image.

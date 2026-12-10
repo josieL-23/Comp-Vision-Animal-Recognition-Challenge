@@ -1,8 +1,10 @@
-"""Label every image in data/raw/, remove duplicates and save the labels to data/all_labels.csv."""
+"""Label every image in data/raw/, remove duplicates, save the labels to data/all_labels.csv
+and a balanced training sample to data/train_labels.csv."""
 
 import ast
 import csv
 import hashlib
+import random
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -10,7 +12,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 LABELS_CSV = DATA_DIR / "all_labels.csv"
-OTHER_LABEL = 20
+TRAIN_CSV = DATA_DIR / "train_labels.csv"
+REJECT_LABEL = 20
+
+IMAGES_PER_BREED = 150
+REJECT_TRAIN_SIZE = 750  # starting point, tuned after evaluation
+SEED = 0
+
+# Near-duplicates of validation images (validation 0073.jpg)
+EXCLUDE = {"raw/oxford/images/Birman_177.jpg"}
 
 
 def load_classes():
@@ -25,7 +35,7 @@ def load_classes():
 CLASSES = load_classes()
 CLASS_TO_LABEL = {name.lower(): index for index, name in enumerate(CLASSES)}
 
-# Look-alike breeds that get label 20 ("other").
+# Look-alike breeds that get label 20 ("reject").
 HARD_NEGATIVES = {
     "egyptian_mau",        # Bengal, Abyssinian
     "russian_blue",        # Bombay, British Shorthair
@@ -46,12 +56,12 @@ HARD_NEGATIVES = {
 
 
 def label_for(breed):
-    """Breed name -> 0-19 (target), 20 (look-alike) or None (not used)."""
+    """Breed name -> 0-19 (target), 20 (reject) or None (not used)."""
     breed = breed.lower()
     if breed in CLASS_TO_LABEL:
         return CLASS_TO_LABEL[breed]
-    if breed in HARD_NEGATIVES or breed == "other":
-        return OTHER_LABEL
+    if breed in HARD_NEGATIVES or breed == "imagenet_other":
+        return REJECT_LABEL
     return None
 
 
@@ -92,7 +102,7 @@ def scan_imagenet_breeds():
 def scan_imagenet_other():
     """ImageNet: non-cat/dog animals and objects (red panda, pizza, ...), all label 20."""
     paths = sorted((RAW_DIR / "imagenet_other").glob("*/*.jpg"))
-    return [(path, "other", "imagenet") for path in paths]
+    return [(path, "imagenet_other", "imagenet") for path in paths]
 
 
 def remove_duplicates(labelled):
@@ -103,10 +113,10 @@ def remove_duplicates(labelled):
 
     kept, dropped_copies, dropped_conflicts = [], 0, 0
     for copies in by_hash.values():
-        labels = {label for _, label, _ in copies}
+        labels = {item[1] for item in copies}
         if len(labels) > 1:
             dropped_conflicts += len(copies)  # e.g. same photo as Siberian Husky (17) and Eskimo dog (20)
-            for path, label, _ in copies:
+            for path, label, *_ in copies:
                 print(f"  conflicting labels, dropped: {path.relative_to(DATA_DIR)} (label {label})")
         else:
             kept.append(copies[0])
@@ -115,19 +125,42 @@ def remove_duplicates(labelled):
     return kept
 
 
-def write_labels(labelled):
-    """Write one row per image to data/all_labels.csv (path relative to data/)."""
-    names = CLASSES + ["other"]
-    with open(LABELS_CSV, "w", newline="", encoding="utf-8") as f:
+def write_labels(labelled, csv_path):
+    """Write one row per image to csv_path (path relative to data/)."""
+    names = CLASSES + ["reject"]
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(["path", "label", "class", "source"])
-        for path, label, source in sorted(labelled, key=lambda item: (item[1], str(item[0]))):
+        for path, label, source, _ in sorted(labelled, key=lambda item: (item[1], str(item[0]))):
             writer.writerow([path.relative_to(DATA_DIR).as_posix(), label, names[label], source])
-    print(f"wrote {len(labelled)} labelled images to {LABELS_CSV.relative_to(REPO_ROOT)}")
+    print(f"wrote {len(labelled)} labelled images to {csv_path.relative_to(REPO_ROOT)}")
+
+
+def sample_training_set(labelled):
+    """IMAGES_PER_BREED per breed; reject images spread over the reject groups instead of random."""
+    rng = random.Random(SEED)
+    by_group = defaultdict(list)
+    for item in sorted(labelled, key=lambda item: str(item[0])):
+        by_group[(item[1], item[3])].append(item)
+
+    train = []
+    for label in range(len(CLASSES)):
+        breed_images = [item for (l, _), items in by_group.items() if l == label for item in items]
+        train += rng.sample(breed_images, IMAGES_PER_BREED)
+
+    # Other animals/objects: up to half of the reject sample, the rest split evenly over look-alike breeds
+    others = by_group[(REJECT_LABEL, "imagenet_other")]
+    n_others = min(len(others), REJECT_TRAIN_SIZE // 2)
+    train += rng.sample(others, n_others)
+    look_alikes = sorted(group for (l, group) in by_group if l == REJECT_LABEL and group != "imagenet_other")
+    per_breed, extra = divmod(REJECT_TRAIN_SIZE - n_others, len(look_alikes))
+    for i, group in enumerate(look_alikes):
+        train += rng.sample(by_group[(REJECT_LABEL, group)], per_breed + (i < extra))
+    return train
 
 
 def main():
-    """Label every raw image, remove duplicates, save data/all_labels.csv and print the counts per label."""
+    """Label every raw image, remove duplicates, save all labels and the training sample, print the counts."""
     all_images = (scan_oxford() + scan_stanford() + scan_imagenet_dalmatian()
                   + scan_imagenet_breeds() + scan_imagenet_other())
     sources = ["oxford", "stanford", "imagenet"]
@@ -141,14 +174,20 @@ def main():
         label = label_for(breed)
         if label is None:
             ignored[source] += 1
-        else:
-            labelled.append((path, label, source))
+        elif path.relative_to(DATA_DIR).as_posix() not in EXCLUDE:
+            labelled.append((path, label, source, breed.lower()))
 
     labelled = remove_duplicates(labelled)
-    write_labels(labelled)
+    write_labels(labelled, LABELS_CSV)
 
-    counts = Counter((label, source) for _, label, source in labelled)
-    names = CLASSES + ["other"]
+    train = sample_training_set(labelled)
+    write_labels(train, TRAIN_CSV)
+    reject_groups = Counter(group for _, label, _, group in train if label == REJECT_LABEL)
+    print(f"training set: {len(train) - sum(reject_groups.values())} target, "
+          f"{sum(reject_groups.values())} reject {dict(sorted(reject_groups.items()))}\n")
+
+    counts = Counter((label, source) for _, label, source, _ in labelled)
+    names = CLASSES + ["reject"]
     print(f"{'label':>5}  {'class':<20}" + "".join(f"{s:>11}" for s in sources) + f"{'total':>8}")
     for label, name in enumerate(names):
         row = [counts[(label, s)] for s in sources]
