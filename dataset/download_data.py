@@ -34,13 +34,21 @@ DALMATIAN_HF_DATASET = "mlnomad/imnet1k_dalmatian_coach_dog_carriage_dog"
 DALMATIAN_LABEL = 251
 DALMATIAN_DIR = RAW_DIR / "imagenet_dalmatian"
 
-# Extra images for the smallest target classes (~150 in Stanford). Stanford Dogs is built
+# Extra images for every target breed that ImageNet-1k has (~1300 each). Stanford Dogs is built
 # from ImageNet, so images Stanford already has are skipped (same ImageNet ID = same photo).
+# The folder name must match the breed name in CLASSES (case is ignored).
 EXTRA_BREEDS_DIR = RAW_DIR / "imagenet_breeds"
 EXTRA_BREEDS = {
     "golden_retriever": "mlnomad/imnet1k_golden_retriever",
     "german_shepherd": "mlnomad/imnet1k_German_shepherd_German_shepherd_dog_German_police_dog_alsatian",
     "rottweiler": "mlnomad/imnet1k_Rottweiler",
+    "siberian_husky": "mlnomad/imnet1k_Siberian_husky",
+    "beagle": "mlnomad/imnet1k_beagle",
+    "pug": "mlnomad/imnet1k_pug_pug-dog",
+    "boxer": "mlnomad/imnet1k_boxer",
+    "samoyed": "mlnomad/imnet1k_Samoyed_Samoyede",
+    "persian": "mlnomad/imnet1k_Persian_cat",
+    "siamese": "mlnomad/imnet1k_Siamese_cat_Siamese",
 }
 
 # Label 20 ("other"): non-cat/dog animals a detector could mistake for a cat/dog,
@@ -143,16 +151,24 @@ def imagenet_id(filename):
 
 
 def download_extra_breeds():
-    """Save ImageNet images of EXTRA_BREEDS that are NOT already in Stanford Dogs, plus a sources.csv."""
-    if (EXTRA_BREEDS_DIR / "sources.csv").exists():
+    """Save ImageNet images of EXTRA_BREEDS that are NOT already in Stanford Dogs, plus a sources.csv.
+    Breeds already listed in sources.csv are skipped, so new breeds can be added later."""
+    sources_csv = EXTRA_BREEDS_DIR / "sources.csv"
+    sources = []
+    if sources_csv.exists():
+        with open(sources_csv, encoding="utf-8") as f:
+            sources = list(csv.DictReader(f))
+    done = {row["breed"] for row in sources}
+    todo = [breed for breed in EXTRA_BREEDS if breed not in done]
+    if not todo:
         print(f"ImageNet extra breeds: already in {EXTRA_BREEDS_DIR}, skipping")
         return
 
     # IDs of every Stanford image, to recognise duplicates
     stanford_ids = {imagenet_id(p.name) for p in (RAW_DIR / "stanford" / "Images").glob("*/*.jpg")}
 
-    sources = []
-    for breed, hf_dataset in EXTRA_BREEDS.items():
+    for breed in todo:
+        hf_dataset = EXTRA_BREEDS[breed]
         print(f"ImageNet extra breeds: {breed} (~150 MB) ...")
         dataset = load_dataset(hf_dataset)
         breed_dir = EXTRA_BREEDS_DIR / breed
@@ -180,10 +196,11 @@ def download_extra_breeds():
                 })
         print(f"ImageNet extra breeds: {breed}: saved {saved}, skipped {skipped} already in Stanford")
 
-    with open(EXTRA_BREEDS_DIR / "sources.csv", "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(sources[0].keys()))
-        writer.writeheader()
-        writer.writerows(sources)
+        # written after every breed, so a finished breed is not downloaded again if a later one fails
+        with open(sources_csv, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=list(sources[0].keys()))
+            writer.writeheader()
+            writer.writerows(sources)
 
 
 def download_other_class(class_name, hf_dataset):
@@ -255,7 +272,7 @@ def main():
     download_extra_breeds()
     download_other()
 
-    print("\nimage counts (expected: 7390 / 20580 / 1350 / 3596 / 216):")
+    print("\nimage counts (expected: 7390 / 20580 / 1350 / 12090 / 216):")
     print("  oxford:            ", count_jpgs(RAW_DIR / "oxford" / "images"))
     print("  stanford:          ", count_jpgs(RAW_DIR / "stanford" / "Images"))
     print("  imagenet_dalmatian:", count_jpgs(DALMATIAN_DIR))
