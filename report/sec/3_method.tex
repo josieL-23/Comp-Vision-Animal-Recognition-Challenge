@@ -14,7 +14,7 @@ otherwise it keeps the largest crop labelled as a target breed, by bounding box 
 
 \noindent To evaluate our system, we measure the precision, recall and F1-score of each of the 21 classes, as well as the accuracy, macro- and weighted-averages over all classes.
 We do this on the development set during training and on the provided validation set for the final evaluation.
-With Grad-CAM and Occlusion Sensitivity, we then show which image regions our trained CNN bases its decisions on.
+With Grad-CAM~\cite{gradcam} and Occlusion Sensitivity~\cite{zeiler2014visualizing}, we then show which image regions our trained CNN bases its decisions on.
 
 \section{Candidate Architectures}\label{sec:candidates}
 \textit{First Candidate: VGG-11}

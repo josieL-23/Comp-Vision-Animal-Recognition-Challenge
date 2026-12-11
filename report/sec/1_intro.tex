@@ -5,15 +5,12 @@ dog breeds, or returns -1 if the image shows another animal or no animal at all.
 We treat this as a supervised 21-way classification problem with 20 target classes and one reject class, which we solve by
 combining an object detector with a CNN.
 
-\section{Literature Review}
-He et al.~\cite{he2016resnet} observed a \textit{degradation problem} in deep CNNs 
-used specifically for image classification: increasing network depth can lead to
-higher training and test errors despite successful convergence and the performance 
-of a models shallower counterparts. In addressing this issue, they
-introduced Residual Networks (\textit{ResNets}, mechanism discussed in Section~\ref{sec:candidates}). ResNet performed with the highest classification accuracy on the 
-ImageNet image-classification benchmark: reaching 3.57\% top-5 error for up to
-152 layers. To meaningfully experience the advantages of a ResNet, our approach compares
-progressively more performative CNN architectures. For fairness, all models 
-will be created with random initialisation. 
-
-
+\section{Literature}
+Parkhi et al.~\cite{parkhi2012pets} introduced the Oxford-IIIT Pet dataset and classified 37 cat and dog breeds, reaching about 59\% accuracy.
+They first located the animal's head and body, described its fur with SIFT features designed by hand, and decided the breed with an SVM.
+Like them, we first locate the animal, but with a pretrained detector, and then use a CNN that learns both the features and the breed decision from the data.
+For this CNN, we build on two well-known architectures.
+VGG~\cite{vgg} showed that deeper networks of small $3\times3$ convolutions improve accuracy,
+and He et al.~\cite{he2016resnet} introduced residual connections, because very deep plain networks have a higher training error than shallower ones.
+Both were trained on 1.2 million ImageNet images, while we train our networks on far fewer images
+to test whether depth and residual connections still help.
