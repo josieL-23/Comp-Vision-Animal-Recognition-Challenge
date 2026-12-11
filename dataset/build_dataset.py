@@ -1,5 +1,5 @@
-"""Label every image in data/raw/, remove duplicates, save the labels to data/all_labels.csv
-and a balanced training sample to data/train_labels.csv."""
+"""Label every image in data/raw/, remove duplicates, save the labels to data/all_labels.csv,
+split them into data/train_labels.csv (with sampling weights) and data/dev_labels.csv."""
 
 import ast
 import csv
@@ -13,10 +13,11 @@ DATA_DIR = REPO_ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 LABELS_CSV = DATA_DIR / "all_labels.csv"
 TRAIN_CSV = DATA_DIR / "train_labels.csv"
+DEV_CSV = DATA_DIR / "dev_labels.csv"
 REJECT_LABEL = 20
 
-IMAGES_PER_BREED = 150
-REJECT_TRAIN_SIZE = 750  # starting point, tuned after evaluation
+DEV_FRACTION = 0.15
+REJECT_SHARE = 0.20  # starting point, tuned after evaluation
 SEED = 0
 
 # Near-duplicates of validation images (validation 0073.jpg)
@@ -125,38 +126,58 @@ def remove_duplicates(labelled):
     return kept
 
 
-def write_labels(labelled, csv_path):
-    """Write one row per image to csv_path (path relative to data/)."""
+def write_labels(labelled, csv_path, weights=None):
+    """Write one row per image to csv_path (path relative to data/), plus a weight column if weights are given."""
     names = CLASSES + ["reject"]
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
-        writer.writerow(["path", "label", "class", "source"])
-        for path, label, source, _ in sorted(labelled, key=lambda item: (item[1], str(item[0]))):
-            writer.writerow([path.relative_to(DATA_DIR).as_posix(), label, names[label], source])
+        writer.writerow(["path", "label", "class", "source"] + (["weight"] if weights else []))
+        for item in sorted(labelled, key=lambda item: (item[1], str(item[0]))):
+            path, label, source, _ = item
+            row = [path.relative_to(DATA_DIR).as_posix(), label, names[label], source]
+            writer.writerow(row + ([f"{weights[path]:.8g}"] if weights else []))
     print(f"wrote {len(labelled)} labelled images to {csv_path.relative_to(REPO_ROOT)}")
 
 
-def sample_training_set(labelled):
-    """IMAGES_PER_BREED per breed; reject images spread over the reject groups instead of random."""
-    rng = random.Random(SEED)
+def group_images(labelled):
+    """(label, breed) -> images; for reject images the breed is the look-alike breed or imagenet_other."""
     by_group = defaultdict(list)
     for item in sorted(labelled, key=lambda item: str(item[0])):
         by_group[(item[1], item[3])].append(item)
+    return by_group
 
-    train = []
-    for label in range(len(CLASSES)):
-        breed_images = [item for (l, _), items in by_group.items() if l == label for item in items]
-        train += rng.sample(breed_images, IMAGES_PER_BREED)
 
-    # Other animals/objects: up to half of the reject sample, the rest split evenly over look-alike breeds
-    others = by_group[(REJECT_LABEL, "imagenet_other")]
-    n_others = min(len(others), REJECT_TRAIN_SIZE // 2)
-    train += rng.sample(others, n_others)
-    look_alikes = sorted(group for (l, group) in by_group if l == REJECT_LABEL and group != "imagenet_other")
-    per_breed, extra = divmod(REJECT_TRAIN_SIZE - n_others, len(look_alikes))
-    for i, group in enumerate(look_alikes):
-        train += rng.sample(by_group[(REJECT_LABEL, group)], per_breed + (i < extra))
-    return train
+def split_dev(labelled):
+    """Keep DEV_FRACTION of every breed and every reject group as the development set, the rest for training."""
+    rng = random.Random(SEED)
+    train, dev = [], []
+    for items in group_images(labelled).values():
+        items = items[:]
+        rng.shuffle(items)
+        n_dev = round(len(items) * DEV_FRACTION)
+        dev += items[:n_dev]
+        train += items[n_dev:]
+    return train, dev
+
+
+def sampling_weights(train):
+    """Weights for a weighted random sampler: every breed is drawn equally often, the reject class REJECT_SHARE
+    of the time, half of that from other animals/objects and half spread evenly over the look-alike breeds."""
+    by_group = group_images(train)
+    look_alikes = [g for (l, g) in by_group if l == REJECT_LABEL and g != "imagenet_other"]
+    breed_counts = Counter(label for (label, _), items in by_group.items() for _ in items if label != REJECT_LABEL)
+
+    weights = {}
+    for (label, group), items in by_group.items():
+        if label != REJECT_LABEL:
+            share = (1 - REJECT_SHARE) / len(CLASSES) / breed_counts[label]
+        elif group == "imagenet_other":
+            share = REJECT_SHARE / 2 / len(items)
+        else:
+            share = REJECT_SHARE / 2 / len(look_alikes) / len(items)
+        for item in items:
+            weights[item[0]] = share
+    return weights
 
 
 def main():
@@ -180,11 +201,13 @@ def main():
     labelled = remove_duplicates(labelled)
     write_labels(labelled, LABELS_CSV)
 
-    train = sample_training_set(labelled)
-    write_labels(train, TRAIN_CSV)
-    reject_groups = Counter(group for _, label, _, group in train if label == REJECT_LABEL)
-    print(f"training set: {len(train) - sum(reject_groups.values())} target, "
-          f"{sum(reject_groups.values())} reject {dict(sorted(reject_groups.items()))}\n")
+    train, dev = split_dev(labelled)
+    weights = sampling_weights(train)
+    write_labels(train, TRAIN_CSV, weights)
+    write_labels(dev, DEV_CSV)
+    reject_weight = sum(weights[path] for path, label, *_ in train if label == REJECT_LABEL)
+    print(f"training: {len(train)} images, development: {len(dev)} images, "
+          f"reject share when sampling: {reject_weight / sum(weights.values()):.0%}\n")
 
     counts = Counter((label, source) for _, label, source, _ in labelled)
     names = CLASSES + ["reject"]

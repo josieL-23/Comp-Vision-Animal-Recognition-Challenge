@@ -1,25 +1,43 @@
 \section{Data}\label{sec:data}
 
-Since no public dataset covers all 20 target breeds, we combine three datasets.
-Oxford-IIIT Pet gives us the 10 cat breeds and five dog breeds (Beagle, Pug, Boxer, Samoyed and Shiba Inu).
-Stanford Dogs adds more images of these dog breeds and is our only source for Siberian Husky.
-ImageNet-1k gives us Dalmatian, which is missing from the other two, and most of our Golden Retriever,
-German Shepherd and Rottweiler images.
-Because Stanford Dogs is a subset of ImageNet, we skip ImageNet images that are already in Stanford Dogs.
-After removing duplicates, we have 9{,}334 target images (184 to 1{,}350 per breed).
+\noindent\textbf{Sources:} Since no public dataset covers all 20 target breeds, we combine Oxford-IIIT Pet~\cite{parkhi2012pets},
+Stanford Dogs~\cite{khosla2011stanforddogs} and ImageNet-1k~\cite{deng2009imagenet}.
+The following table shows the sources and the number of images per target breed:
+\begin{center}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{6.4cm}@{}}
+    \toprule
+    Source & Target breeds (images) \\
+    \midrule
+    Oxford   & 10 cat breeds and Beagle, Pug, Boxer, Shiba Inu, Samoyed: 200 each,
+               except Bombay (184), Birman and Boxer (199 each) \\
+    \midrule
+    Stanford & Beagle (195), Pug (200), Boxer (151), Samoyed (218), Golden Retriever (150),
+               Siberian Husky (190), German Shepherd and Rottweiler (152 each) \\
+    \midrule
+    ImageNet & Persian, Siamese and Dalmatian (1{,}350 each), Beagle (1{,}155), Pug (1{,}150),
+               Boxer (1{,}199), Samoyed (1{,}132), Golden Retriever (1{,}200), Siberian Husky (1{,}158),
+               German Shepherd and Rottweiler (1{,}197 each) \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+We remove all duplicate images, and drop images completely if their copies are labelled differently or if they already appear in the validation set.
+After removing duplicates, we get 17{,}828 target images.
 
-The reject class contains every image that does not show one of our 20 breeds.
-We fill it with 15 breeds that look like one of our target breeds, for example the Alaskan Malamute,
-which looks like our Siberian Husky, and with 27 ImageNet classes of other animals and objects, for example foxes or pizza.
+\noindent\textbf{Labels:} The images come labelled with their breed names, which we translate to 0--19 for the target breeds and 20 for the reject class.
+
+\noindent\textbf{Reject class:} The reject class contains images that do not show one of our 20 breeds.
+We fill it with 15 look-alike breeds that are not target breeds, and with 27 ImageNet classes of other animals and objects.
+These teach the model to reject similar breeds and false detections.
 In total, this gives 3{,}502 reject images.
 
-From these images, we build a balanced training set.
-We take 150 images per breed, because our smallest breed has 184 images.
-We start with 750 reject images (20\% of the training set) and will increase or reduce this number depending on our evaluation.
-We do not pick the reject images at random, because most of them are look-alike breeds.
-Instead, we take all 216 images of other animals and objects and split the remaining 534 evenly over the 15 look-alike breeds.
-This gives a training set of 3{,}750 images, which we sample with a fixed random seed so that it can be reproduced.
+\noindent\textbf{Development set:} We keep 15\% of the images of every class to evaluate our models during training.
 
-The provided validation set has 143 images, 40 of which belong to the reject class.
-We keep it for the final evaluation and never train on it.
-We also removed one training image that was almost identical to a validation image.
+\noindent\textbf{Training set:} We use the remaining 85\% for training.
+Since our breeds have different numbers of images, we sample them so that each breed appears about equally often during training.
+For the reject class, we start with 20\% of the sampled images.
+We will increase or reduce this share depending on our evaluation.
+
+\noindent\textbf{Validation set:} We use the provided validation set for the final evaluation of our system.
+It has 143 images, 40 of which belong to the reject class, and only 4 to 6 images per breed.
