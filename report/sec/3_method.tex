@@ -67,7 +67,7 @@ a shortcut connection adds the original input $x$, so the block computes
 y = F(x) + x,
 \]
 followed by ReLU activation. If the dimensions of $x$ and $F(x)$ differ, a 
-projection will be applied. Stage 1 uses stride 1 and preserves
+$1\times1$ convolution is applied to $x$. Stage 1 uses stride 1 and preserves
 the $56\times56$ spatial dimensions produced by the stem. The first residual block
 in Stages 2, 3 and 4 performs downsampling using a stride-2 convolution while
 simultaneously increasing the number of filters. These blocks therefore use 
