@@ -52,34 +52,29 @@ Candidate Architecture 2 contains approximately 3.7 million trainable parameters
 
 \noindent\textit{Third Candidate: ResNet-18}
 Candidate Architecture 3 is a ResNet-18-style network~\cite{he2016resnet}.
-The network begins with a $3\times3$ stem convolution containing 32 filters,
-matching the initial channel width used in Candidate Architectures 1 and 2.
+We begin with a $3\times3$ stem convolution containing 32 filters.
 The stem convolution uses stride 2 and padding 1, and is followed by batch
 normalization, a ReLU activation function and a $3\times3$ max pooling layer
-with stride 2. This reduces the spatial dimensions from $224\times224$ to 
-$56\times56$. The stem is followed by four residual stages with 
+with stride 2. The stem is followed by four residual stages with 
 channel widths of 32, 64, 128 and 256 filters. These are half the widths of the 
 standard ResNet-18 architecture. 
-Each stage contains two residual blocks, and each residual block consists of 
-two $3\times3$ convolutional layers. Within each residual block, the input $x$ 
-passes through two convolution--batch normalization operations, with a 
-ReLU activation applied after the first convolution. This produces a residual
-mapping $F(x)$. Simultaneously, a shortcut connection carries the original 
-input around the two convolutions. The block output is computed as
+Each stage contains two residual blocks of two $3\times3$ convolutional layers.
+Within each residual block, the input $x$ passes through two convolutions with 
+batch normalisation operations with ReLU activation applied after the 
+first convolution; this produces a residual mapping $F(x)$. Simultaneously, 
+a shortcut connection adds the original input $x$, so the block computes
 \[
 y = F(x) + x,
 \]
-followed by a ReLU activation. When the input and output dimensions match, the
-shortcut uses an identity connection and introduces no additional parameters.
-When a residual block changes the number of filters or halves the spatial
-resolution, the shortcut uses a projection consisting of a $1\times1$ convolution
-with stride 2 followed by batch normalization. Stage 1 uses stride 1 and preserves
+followed by ReLU activation. If the dimensions of $x$ and $F(x)$ differ, a 
+projection will be applied. Stage 1 uses stride 1 and preserves
 the $56\times56$ spatial dimensions produced by the stem. The first residual block
 in Stages 2, 3 and 4 performs downsampling using a stride-2 convolution while
 simultaneously increasing the number of filters. These blocks therefore use 
-projection shortcuts, whereas all remaining blocks use identity shortcuts. The final
-$7\times7\times256$ feature maps are reduced through global average pooling to 256
-values, passed to a fully connected output layer containing 21 neurons and converted
-into class probabilities using the softmax function.
-Candidate Architecture 3 contains approximately 2.8 million trainable parameters.
+projection shortcuts, whereas all remaining blocks use identity shortcuts. 
+The final $7\times7\times256$ feature maps are reduced through global 
+average pooling to 256 values, passed to a fully connected output layer 
+containing 21 neurons and converted into class probabilities using the 
+softmax function. Candidate Architecture 3 contains approximately 
+2.8 million trainable parameters.
 
