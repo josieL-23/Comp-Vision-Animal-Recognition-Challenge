@@ -21,8 +21,8 @@ IMAGES_PER_BREED = 500
 LOOK_ALIKES_PER_BREED = 154  # at most this many images per look-alike breed, no repeats; tuned after evaluation
 SEED = 0
 
-# Near-duplicates of validation images (validation 0073.jpg)
-EXCLUDE = {"raw/oxford/images/Birman_177.jpg"}
+# Near-duplicates of validation images (validation 0073.jpg, 0113.jpg)
+EXCLUDE = {"raw/oxford/images/Birman_177.jpg", "raw/imagenet_breeds/siamese/siamese_train_0123.jpg"}
 
 
 def load_classes():
