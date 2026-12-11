@@ -3,10 +3,11 @@
 \noindent\textbf{Sources:} Since no public dataset covers all 20 target breeds, we combine Oxford-IIIT Pet~\cite{parkhi2012pets},
 Stanford Dogs~\cite{khosla2011stanforddogs} and ImageNet-1k~\cite{deng2009imagenet}.
 The following table shows the sources and the number of images per target breed:
-\begin{center}
-  \footnotesize
+\par\smallskip
+{\footnotesize
   \setlength{\tabcolsep}{3pt}
-  \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{6.4cm}@{}}
+  \setlength{\aboverulesep}{1pt}\setlength{\belowrulesep}{1.5pt}
+  \noindent\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{6.4cm}@{}}
     \toprule
     Source & Target breeds (images) \\
     \midrule
@@ -21,8 +22,9 @@ The following table shows the sources and the number of images per target breed:
                German Shepherd and Rottweiler (1{,}197 each) \\
     \bottomrule
   \end{tabular}
-\end{center}
-We remove all duplicate images, and drop images completely if their copies are labelled differently or if they already appear in the validation set.
+\par}
+\vspace{\baselineskip}
+\noindent We remove all duplicate images, and drop images completely if their copies are labelled differently or if they already appear in the validation set.
 After removing duplicates, we get 17{,}828 target images.
 
 \noindent\textbf{Labels:} The images come labelled with their breed names, which we translate to 0--19 for the target breeds and 20 for the reject class.
@@ -36,8 +38,7 @@ In total, this gives 3{,}502 reject images.
 
 \noindent\textbf{Training set:} We use the remaining 85\% for training.
 Since our target breeds have different numbers of images, we limit breeds with more than 500 images to 500.
-For target breeds with fewer than 500 images, we sample images again until they also have 500.
-This gives 10{,}000 target training samples, including repeats.
+For target breeds with fewer than 500 images, we repeat random images until they also have 500.
 For the reject class, we add 2{,}500 images, which is 20\% of the training set.
 Half of them are other animals and objects, and the other half is split evenly across the 15 look-alike breeds.
 We will increase or reduce this share depending on our evaluation.
