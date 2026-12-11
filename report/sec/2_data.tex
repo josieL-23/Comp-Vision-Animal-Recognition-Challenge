@@ -36,11 +36,10 @@ In total, this gives 3{,}502 reject images.
 
 \noindent\textbf{Development set:} We keep 15\% of the images of every class to evaluate our models during training.
 
-\noindent\textbf{Training set:} We use the remaining 85\% for training.
-Since our target breeds have different numbers of images, we limit breeds with more than 500 images to 500.
-For target breeds with fewer than 500 images, we repeat random images until they also have 500.
-For the reject class, we add 2{,}500 images, which is 20\% of the training set.
-Half of them are other animals and objects, and the other half is split evenly across the 15 look-alike breeds.
+\noindent\textbf{Training set:} We build the training set from the remaining 85\%.
+Since our target breeds have different numbers of images, we use 500 images per breed: breeds with more are cut down and breeds with fewer are oversampled.
+The reject class makes up about 19\% of the training set:
+1.5\% are other animals and objects, and 17.6\% come from the 15 look-alike breeds, with at most 154 images per breed.
 We will increase or reduce this share depending on our evaluation.
 
 \noindent\textbf{Validation set:} We use the provided validation set for the final evaluation of our system.

@@ -18,7 +18,7 @@ REJECT_LABEL = 20
 
 DEV_FRACTION = 0.15
 IMAGES_PER_BREED = 500
-REJECT_TRAIN_SIZE = 2500  # 20% of the training set; starting point, tuned after evaluation
+LOOK_ALIKES_PER_BREED = 154  # at most this many images per look-alike breed, no repeats; tuned after evaluation
 SEED = 0
 
 # Near-duplicates of validation images (validation 0073.jpg)
@@ -154,8 +154,8 @@ def pick(items, n, rng):
 
 
 def build_training_set(pool):
-    """IMAGES_PER_BREED per breed (Oxford/Stanford first when limiting) and REJECT_TRAIN_SIZE reject images,
-    half from other animals/objects and half spread evenly over the look-alike breeds."""
+    """IMAGES_PER_BREED per breed (Oxford/Stanford first when limiting), all other animals/objects once
+    and at most LOOK_ALIKES_PER_BREED images per look-alike breed (no repeats in the reject class)."""
     rng = random.Random(SEED)
     by_group = group_images(pool)
     train = []
@@ -172,12 +172,11 @@ def build_training_set(pool):
         else:
             train += pick(items, IMAGES_PER_BREED, rng)
 
-    n_others = REJECT_TRAIN_SIZE // 2
-    train += pick(by_group[(REJECT_LABEL, "imagenet_other")], n_others, rng)
+    train += by_group[(REJECT_LABEL, "imagenet_other")]  # every other-animal/object image once
     look_alikes = sorted(g for (l, g) in by_group if l == REJECT_LABEL and g != "imagenet_other")
-    per_breed, extra = divmod(REJECT_TRAIN_SIZE - n_others, len(look_alikes))
-    for i, group in enumerate(look_alikes):
-        train += pick(by_group[(REJECT_LABEL, group)], per_breed + (i < extra), rng)
+    for group in look_alikes:
+        items = by_group[(REJECT_LABEL, group)]
+        train += rng.sample(items, min(len(items), LOOK_ALIKES_PER_BREED))
     return train
 
 
