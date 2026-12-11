@@ -10,16 +10,10 @@ He et al.~\cite{he2016resnet} observed a \textit{degradation problem} in deep CN
 used specifically for image classification: increasing network depth can lead to
 higher training and test errors despite successful convergence and the performance 
 of a models shallower counterparts. In addressing this issue, they
-introduced Residual Networks (\textit{ResNets}, mechanism discussed in 4.2 Candidate
-Architecture 3). ResNet performed with the highest classification accuracy on the 
+introduced Residual Networks (\textit{ResNets}, mechanism discussed in Section~\ref{sec:candidates}). ResNet performed with the highest classification accuracy on the 
 ImageNet image-classification benchmark: reaching 3.57\% top-5 error for up to
-152 layers. To meaningfully experience the advantages of a ResNet, our approach 
+152 layers. To meaningfully experience the advantages of a ResNet, our approach compares
 progressively more performative CNN architectures. For fairness, all models 
 will be created with random initialisation. 
-\begin{itemize}
-\item Candidate Architecture 1 serves as a VGG-11-inspired baseline to ~\cite{vgg}.
-\item Candidate Architecture 2 increases the depth of this baseline using a VGG-16-inspired design~\cite{vgg}.
-\item Candidate Architecture 3 adopts a ResNet-18 style architecture~\cite{he2016resnet}.
-\end{itemize}
 
 
