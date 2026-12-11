@@ -1,5 +1,5 @@
 """Label every image in data/raw/, remove duplicates, save the labels to data/all_labels.csv,
-split them into data/train_labels.csv (with sampling weights) and data/dev_labels.csv."""
+split them into data/dev_labels.csv and a balanced data/train_labels.csv."""
 
 import ast
 import csv
@@ -17,7 +17,8 @@ DEV_CSV = DATA_DIR / "dev_labels.csv"
 REJECT_LABEL = 20
 
 DEV_FRACTION = 0.15
-REJECT_SHARE = 0.20  # starting point, tuned after evaluation
+IMAGES_PER_BREED = 500
+REJECT_TRAIN_SIZE = 2500  # 20% of the training set; starting point, tuned after evaluation
 SEED = 0
 
 # Near-duplicates of validation images (validation 0073.jpg)
@@ -126,17 +127,15 @@ def remove_duplicates(labelled):
     return kept
 
 
-def write_labels(labelled, csv_path, weights=None):
-    """Write one row per image to csv_path (path relative to data/), plus a weight column if weights are given."""
+def write_labels(labelled, csv_path):
+    """Write one row per image to csv_path (path relative to data/); repeated images get repeated rows."""
     names = CLASSES + ["reject"]
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
-        writer.writerow(["path", "label", "class", "source"] + (["weight"] if weights else []))
-        for item in sorted(labelled, key=lambda item: (item[1], str(item[0]))):
-            path, label, source, _ = item
-            row = [path.relative_to(DATA_DIR).as_posix(), label, names[label], source]
-            writer.writerow(row + ([f"{weights[path]:.8g}"] if weights else []))
-    print(f"wrote {len(labelled)} labelled images to {csv_path.relative_to(REPO_ROOT)}")
+        writer.writerow(["path", "label", "class", "source"])
+        for path, label, source, _ in sorted(labelled, key=lambda item: (item[1], str(item[0]))):
+            writer.writerow([path.relative_to(DATA_DIR).as_posix(), label, names[label], source])
+    print(f"wrote {len(labelled)} rows to {csv_path.relative_to(REPO_ROOT)}")
 
 
 def group_images(labelled):
@@ -145,6 +144,41 @@ def group_images(labelled):
     for item in sorted(labelled, key=lambda item: str(item[0])):
         by_group[(item[1], item[3])].append(item)
     return by_group
+
+
+def pick(items, n, rng):
+    """n images from items: a random subset if there are enough, otherwise all of them plus random repeats."""
+    if len(items) >= n:
+        return rng.sample(items, n)
+    return items + rng.choices(items, k=n - len(items))
+
+
+def build_training_set(pool):
+    """IMAGES_PER_BREED per breed (Oxford/Stanford first when limiting) and REJECT_TRAIN_SIZE reject images,
+    half from other animals/objects and half spread evenly over the look-alike breeds."""
+    rng = random.Random(SEED)
+    by_group = group_images(pool)
+    train = []
+
+    for label in range(len(CLASSES)):
+        items = [item for (l, _), group in by_group.items() if l == label for item in group]
+        if len(items) > IMAGES_PER_BREED:
+            others = [item for item in items if item[2] != "imagenet"]
+            imagenet = [item for item in items if item[2] == "imagenet"]
+            if len(others) >= IMAGES_PER_BREED:
+                train += rng.sample(others, IMAGES_PER_BREED)
+            else:
+                train += others + rng.sample(imagenet, IMAGES_PER_BREED - len(others))
+        else:
+            train += pick(items, IMAGES_PER_BREED, rng)
+
+    n_others = REJECT_TRAIN_SIZE // 2
+    train += pick(by_group[(REJECT_LABEL, "imagenet_other")], n_others, rng)
+    look_alikes = sorted(g for (l, g) in by_group if l == REJECT_LABEL and g != "imagenet_other")
+    per_breed, extra = divmod(REJECT_TRAIN_SIZE - n_others, len(look_alikes))
+    for i, group in enumerate(look_alikes):
+        train += pick(by_group[(REJECT_LABEL, group)], per_breed + (i < extra), rng)
+    return train
 
 
 def split_dev(labelled):
@@ -158,26 +192,6 @@ def split_dev(labelled):
         dev += items[:n_dev]
         train += items[n_dev:]
     return train, dev
-
-
-def sampling_weights(train):
-    """Weights for a weighted random sampler: every breed is drawn equally often, the reject class REJECT_SHARE
-    of the time, half of that from other animals/objects and half spread evenly over the look-alike breeds."""
-    by_group = group_images(train)
-    look_alikes = [g for (l, g) in by_group if l == REJECT_LABEL and g != "imagenet_other"]
-    breed_counts = Counter(label for (label, _), items in by_group.items() for _ in items if label != REJECT_LABEL)
-
-    weights = {}
-    for (label, group), items in by_group.items():
-        if label != REJECT_LABEL:
-            share = (1 - REJECT_SHARE) / len(CLASSES) / breed_counts[label]
-        elif group == "imagenet_other":
-            share = REJECT_SHARE / 2 / len(items)
-        else:
-            share = REJECT_SHARE / 2 / len(look_alikes) / len(items)
-        for item in items:
-            weights[item[0]] = share
-    return weights
 
 
 def main():
@@ -201,15 +215,15 @@ def main():
     labelled = remove_duplicates(labelled)
     write_labels(labelled, LABELS_CSV)
 
-    train, dev = split_dev(labelled)
-    weights = sampling_weights(train)
-    write_labels(train, TRAIN_CSV, weights)
+    train_pool, dev = split_dev(labelled)
+    train = build_training_set(train_pool)
     write_labels(dev, DEV_CSV)
-    reject_weight = sum(weights[path] for path, label, *_ in train if label == REJECT_LABEL)
-    print(f"training: {len(train)} images, development: {len(dev)} images, "
-          f"reject share when sampling: {reject_weight / sum(weights.values()):.0%}\n")
+    write_labels(train, TRAIN_CSV)
+    print(f"training: {len(train)} rows ({len({item[0] for item in train})} different images), "
+          f"development: {len(dev)} images\n")
 
-    counts = Counter((label, source) for _, label, source, _ in labelled)
+    # training set rows per class and source
+    counts = Counter((label, source) for _, label, source, _ in train)
     names = CLASSES + ["reject"]
     print(f"{'label':>5}  {'class':<20}" + "".join(f"{s:>11}" for s in sources) + f"{'total':>8}")
     for label, name in enumerate(names):
