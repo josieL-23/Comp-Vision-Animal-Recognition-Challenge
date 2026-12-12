@@ -1,13 +1,13 @@
 \section{Data}\label{sec:data}
 
 \noindent\textbf{Sources:} Since no public dataset covers all 20 target breeds, we combine Oxford-IIIT Pet~\cite{parkhi2012pets},
-Stanford Dogs~\cite{khosla2011stanforddogs} and ImageNet-1k~\cite{deng2009imagenet}.
+Stanford Dogs~\cite{khosla2011stanforddogs} and ImageNet-1k~\cite{deng2009imagenet}, which we also use for the reject class.
 The following table shows the sources and the number of images per target breed:
 \par\smallskip
 {\footnotesize
   \setlength{\tabcolsep}{3pt}
   \setlength{\aboverulesep}{1pt}\setlength{\belowrulesep}{1.5pt}
-  \noindent\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{6.4cm}@{}}
+  \noindent\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{\dimexpr\columnwidth-1.1cm\relax}@{}}
     \toprule
     Source & Target breeds (images) \\
     \midrule
@@ -26,19 +26,19 @@ The following table shows the sources and the number of images per target breed:
 \vspace{\baselineskip}
 \noindent We remove all duplicate images, and drop images completely if their copies are labelled differently or if they already appear in the validation set.
 After removing duplicates, we get 17{,}828 target images.
+If we need more images for our dataset, we add them from Tsinghua Dogs~\cite{zou2020tsinghuadogs} and Open Images V7~\cite{kuznetsova2020openimages}.
 
 \noindent\textbf{Labels:} The images come labelled with their breed names, which we translate to 0--19 for the target breeds and 20 for the reject class.
 
 \noindent\textbf{Reject class:} The reject class contains images that do not show one of our 20 breeds.
-We fill it with 15 look-alike breeds that are not target breeds, and with 27 ImageNet classes of other animals and objects.
-These teach the model to reject similar breeds and false detections.
-In total, this gives 3{,}502 reject images.
+We fill it with all non-target cat and dog breeds, and with other animals and objects.
+These teach the model to reject other breeds and false detections.
 
 \noindent\textbf{Development set:} We keep 15\% of the images of every class to evaluate our models during training.
 
 \noindent\textbf{Training set:} We build the training set from the remaining 85\%.
 Since our target breeds have different numbers of images, we use 500 images per breed: breeds with more are cut down and breeds with fewer are oversampled, which we counter with data augmentation.
-The reject class makes up 19.1\% of the training set, of which 7.8\% are other animals and objects and 92.2\% come from the 15 look-alike breeds, with at most 154 images per breed.
+The reject class makes up 20\% of the training set, most of which come from non-target cat and dog breeds.
 We will increase or reduce this share depending on our evaluation.
 
 \noindent\textbf{Validation set:} We use the provided validation set for the final evaluation of our system.
