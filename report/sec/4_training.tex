@@ -27,9 +27,9 @@ from random initialization with identical settings: a learning rate of 0.01 for
 at most 100 epochs. Since the data, augmentation, loss, optimizer and schedule are 
 the same, differences in their results can be attributed to the architecture. 
 Candidate~2 shows the effect of greater depth (13 instead of 8 convolutional layers), 
-and Candidate~3 shows whether residual connections~\cite{he2016resnet} make a deeper 
-network easier to train. All three use batch normalization, which keeps training from 
-random weights stable.
+and Candidate~3 shows whether a deeper network with residual
+connections~\cite{he2016resnet} trains better. All three use batch normalization, 
+which keeps training from random weights stable.
 
 After each epoch, we compute the macro-F1 score on the development set, 
 as it weights all 21 classes equally. If it does not improve for 5 
