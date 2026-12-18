@@ -3,9 +3,9 @@ SEP2026WiSe
 
 ## Getting the data
 
-The validation set (143 images + `labels.csv`) is already in `data/validation/`. Never train on these images.
+The validation set (143 images + `labels.csv`) is already in `project/data/validation/`. Never train on these images.
 
-The training images are not in git. Everyone downloads them into `data/` with these steps:
+The training images are not in git. Everyone downloads them into `project/data/` with these steps:
 
 1. Create a Python 3.13 environment (3.15 is too new for some libraries):
    ```
@@ -15,12 +15,12 @@ The training images are not in git. Everyone downloads them into `data/` with th
 
 2. Download the training data (about 1.8 GB; if it stops, run it again and it continues):
    ```
-   .venv\Scripts\python dataset\download_data.py
+   .venv\Scripts\python project\dataset\download_data.py
    ```
    It prints the image counts at the end so you can check the download is complete.
 
 3. Check the labels:
    ```
-   .venv\Scripts\python dataset\build_dataset.py
+   .venv\Scripts\python project\dataset\build_dataset.py
    ```
    It prints how many images each class has.

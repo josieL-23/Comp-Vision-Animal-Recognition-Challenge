@@ -1,7 +1,7 @@
 """Download all raw datasets into data/raw/ (skips any dataset that is already there).
 
 Run from anywhere:
-    .venv\\Scripts\\python dataset\\download_data.py
+    .venv\\Scripts\\python project\\dataset\\download_data.py
 """
 
 import csv

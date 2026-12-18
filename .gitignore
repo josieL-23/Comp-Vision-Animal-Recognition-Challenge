@@ -1,5 +1,5 @@
-data/*
-!data/validation/
+project/data/*
+!project/data/validation/
 .venv/
 __pycache__/
 *.aux
