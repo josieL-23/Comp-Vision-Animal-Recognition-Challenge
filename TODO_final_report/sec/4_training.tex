@@ -1,0 +1,38 @@
+
+\section{Training Strategy}\label{sec:training}
+
+We train all three candidates with supervised learning on the same
+training and development sets (Section~3), so that we can compare them
+fairly. Since the CNN receives detector crops in our pipeline, we also
+train it on detector crops: we run the detector on every training and
+development image with the same low confidence threshold, keep the
+largest cat or dog detection, and label it with the image's class. If
+the detector finds no cat or dog in an image, we drop it, since such
+images never reach the CNN in our pipeline.
+
+Because our dataset is small, overfitting is our main concern. 
+We therefore augment the training images with random horizontal flips, 
+crops, small rotations and brightness changes. These make the images 
+more varied without changing the breed.
+
+As the loss function we use cross-entropy, which is suited to 
+classification because it strongly penalizes confident wrong predictions.
+We minimize it using mini-batch stochastic gradient descent with a 
+batch size of 32 and a momentum of 0.9, which makes the weight updates 
+more stable.
+
+To measure the effect of the architecture, we train all three candidates 
+from random initialization with identical settings: a learning rate of 0.01 for 
+at most 100 epochs. Since the data, augmentation, loss, optimizer and schedule are 
+the same, the comparison mainly reflects the architecture. 
+Candidate~2 shows the effect of greater depth (13 instead of 8 convolutional layers), 
+and Candidate~3 shows whether a deeper network with residual
+connections~\cite{he2016resnet} trains better. All three use batch normalization, 
+which keeps training from random weights stable.
+
+After each epoch, we compute the macro-F1 score on the development set, 
+as it weights all 21 classes equally. If it does not improve for 5 
+epochs, we divide the learning rate by 10. If it does not improve for 
+12 epochs, we stop training and keep the best model. We then evaluate
+the candidate with the highest development macro-F1 on the validation set.
+
