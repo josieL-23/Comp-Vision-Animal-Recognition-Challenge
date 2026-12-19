@@ -65,6 +65,7 @@ class Model(nn.Module):
     The placeholder below is a uniform random guesser so the script runs.
     """
 
+    # forward tkaes a PIL image, returns predicted class index
     def forward(self, image: Image.Image) -> int:
         return random.randint(-1, NUM_CLASSES - 1)
 

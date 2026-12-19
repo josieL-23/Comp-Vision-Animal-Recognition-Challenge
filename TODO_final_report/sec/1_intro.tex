@@ -1,9 +1,10 @@
 \section{Introduction}
 \label{sec:intro}
-This project builds a fine-grained animal recognition system that classifies an input image as one of 20 cat and
-dog breeds, or returns -1 if the image shows another animal or no animal at all.
-We treat this as a supervised 21-way classification problem with 20 target classes and one reject class, which we solve by
-combining an object detector with a CNN.
+This project produces a fine-grained animal recognition system that classifies 
+a given input image as one of 20 cat and dog breeds. The system returns -1 if
+the image displays no animal or an animal not belonging to any of the 20 target 
+classes. This is a supervised 21-way classification problem (20 target 
+classes and one reject class), solved by combining an object detector with a CNN.
 
 \section{Literature}
 Parkhi et al.~\cite{parkhi2012pets} introduced the Oxford-IIIT Pet dataset and classified 37 cat and dog breeds, reaching about 59\% accuracy.
