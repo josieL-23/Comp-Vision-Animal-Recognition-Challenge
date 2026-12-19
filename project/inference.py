@@ -9,7 +9,7 @@ detector, find bounding boxes, crop the largest animal, classify the crop,
 decide when to return -1, and so on.
 
 The script reads `labels.csv` from the image folder, with columns
-`filename,label`, where `label` is the integer class index from CLASSES (or -1
+`filename,labegit config pull.rebase falsel`, where `label` is the integer class index from CLASSES (or -1
 for confounders / images with no target species). The images themselves are a
 flat, numbered set (0001.jpg, 0002.jpg, ...) sitting next to `labels.csv`. The
 script runs your model on every image and prints the standard classification
