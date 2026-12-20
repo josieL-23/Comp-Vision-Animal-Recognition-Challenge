@@ -1,6 +1,5 @@
 
 \section{Approach}\label{sec:method}
-
 We first feed each input image to YOLO26m~\cite{yolo26}, an off-the-shelf detector pretrained on COCO~\cite{coco}.
 Since COCO already contains the classes \emph{cat} and \emph{dog}, we do not need to fine-tune it,
 and it is fast (about 0.2\,s per image on a CPU), well below the limit of 5\,s per image.

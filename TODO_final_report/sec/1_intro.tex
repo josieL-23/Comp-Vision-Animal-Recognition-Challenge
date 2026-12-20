@@ -4,8 +4,8 @@ This project produces a fine-grained animal recognition system that classifies
 a given input image as one of 20 cat and dog breeds. The system returns -1 if
 the image displays no animal or an animal not belonging to any of the 20 target 
 classes. This is a supervised 21-way classification problem (20 target 
-classes and one reject class), solved by combining an object detector with a CNN.
-
+classes and one reject class), solved by combining YOLO26m~\cite{yolo26}, an
+'off-the-shelf' object detector, with a CNN.
 \section{Literature}
 Parkhi et al.~\cite{parkhi2012pets} introduced the Oxford-IIIT Pet dataset and classified 37 cat and dog breeds, reaching about 59\% accuracy.
 They first located the animal's head and body, described its fur with SIFT features designed by hand, and decided the breed with an SVM.
