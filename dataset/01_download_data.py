@@ -1,19 +1,24 @@
 """Download all raw datasets into data/raw/ (skips any dataset that is already there).
 
 Run from anywhere:
-    .venv\\Scripts\\python dataset\\download_data.py
+    .venv\\Scripts\\python dataset\\01_download_data.py
 """
 
 import csv
+import json
+import os
 import tarfile
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
+import zipfile
 from pathlib import Path
 
 from datasets import Image, load_dataset
+from huggingface_hub import hf_hub_download
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-RAW_DIR = REPO_ROOT / "data" / "raw"
+from common import RAW_DIR, REPO_ROOT
 
 # name: (download URL, folder to extract into, folder that exists after extracting)
 ARCHIVES = {
@@ -51,7 +56,7 @@ EXTRA_BREEDS = {
     "siamese": "mlnomad/imnet1k_Siamese_cat_Siamese",
 }
 
-# Label 20 ("other"): non-cat/dog animals a detector could mistake for a cat/dog,
+# Reject (-1): non-cat/dog animals a detector could mistake for a cat/dog,
 # plus random non-animal things. One ImageNet-1k class per Hugging Face dataset.
 OTHER_DIR = RAW_DIR / "imagenet_other"
 IMAGES_PER_OTHER_CLASS = 8
@@ -84,6 +89,21 @@ OTHER_CLASSES = {
     "seashore": "mlnomad/imnet1k_seashore_coast_seacoast_sea-coast",
     "alp": "mlnomad/imnet1k_alp",
 }
+
+# More cat breed photos (web-scraped, noisy labels): fills the cat breeds ImageNet lacks
+CATBREEDS_HF_DATASET = "mus4towa/cat_breeds_dataset"
+CATBREEDS_DIR = RAW_DIR / "hf_catbreeds"
+
+# Wikimedia Commons breed categories (clean, CC-licensed); folder name -> category
+COMMONS_DIR = RAW_DIR / "commons"
+COMMONS_CATEGORIES = {"Birman": "Category:Birman cats"}
+COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+COMMONS_UA = "pet-breed-dataset/1.0 (university course project; python-urllib)"
+COMMONS_SKIP_CATS = ("in art", "History of", "Art ", "drawings", "paintings", "stamps", "postcards")
+
+# Oxford's 12 cat breeds extended to ~850 each (Kaggle; needs kaggle.json in the project root)
+CATS_EXT_KAGGLE = "doctrinek/oxford-iiit-cats-extended-10k"
+CATS_EXT_DIR = RAW_DIR / "kaggle_cats_ext"
 
 
 def download_and_extract(name, url, target_dir, done_dir):
@@ -235,7 +255,7 @@ def download_other_class(class_name, hf_dataset):
 
 
 def download_other():
-    """Download all OTHER_CLASSES (label 20), retrying on network errors, then merge the sources."""
+    """Download all OTHER_CLASSES (reject, -1), retrying on network errors, then merge the sources."""
     for class_name, hf_dataset in OTHER_CLASSES.items():
         for attempt in range(1, 4):
             try:
@@ -259,6 +279,154 @@ def download_other():
         writer.writerows(rows)
 
 
+def rename_retry(src, dst, tries=10):
+    """Rename a just-written folder; Windows (antivirus/indexer) may hold it open for a while."""
+    for attempt in range(tries):
+        try:
+            return src.rename(dst)
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(30)
+
+
+def download_hf_catbreeds():
+    """Web-scraped cat breeds (15 breeds, no Birman): one 1.65 GB zip, unpacked to <breed>/<file>."""
+    if (CATBREEDS_DIR / "images").exists():
+        print(f"HF cat breeds: already in {CATBREEDS_DIR}, skipping")
+        return
+    print("HF cat breeds: downloading (~1.65 GB) ...")
+    archive = Path(hf_hub_download(CATBREEDS_HF_DATASET, "pet_breeds.zip", repo_type="dataset",
+                                   local_dir=CATBREEDS_DIR))
+    print("HF cat breeds: extracting ...")
+    tmp = CATBREEDS_DIR / "images_partial"
+    with zipfile.ZipFile(archive) as z:
+        for name in z.namelist():
+            parts = name.split("/")  # pet_breeds/<breed>/<file>
+            if name.endswith("/") or len(parts) != 3 or ".." in parts:
+                continue
+            out = tmp / parts[1].replace(" ", "_") / parts[2]
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(z.read(name))
+    rename_retry(tmp, CATBREEDS_DIR / "images")  # only exists once extraction finished
+    archive.unlink()
+    print("HF cat breeds: done")
+
+
+def commons_get(url, pause=1.5):
+    """One request to Wikimedia, slowly; waits and retries on HTTP 429 / network errors."""
+    for attempt in range(6):
+        time.sleep(pause)
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": COMMONS_UA})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code != 429 and e.code < 500:
+                raise
+            wait = int(e.headers.get("Retry-After") or 0) or 30 * (attempt + 1)
+        except urllib.error.URLError:
+            wait = 30 * (attempt + 1)
+        print(f"  Commons: waiting {wait} s")
+        time.sleep(wait)
+    raise RuntimeError(f"Commons: giving up on {url}")
+
+
+def commons_api(**params):
+    return json.loads(commons_get(COMMONS_API + "?" + urllib.parse.urlencode({**params, "format": "json"})))
+
+
+def commons_files(root, max_depth=3):
+    """File titles in a category and its subcategories (no art/stamps/... subcategories)."""
+    files, seen, queue = [], set(), [(root, 0)]
+    while queue:
+        cat, depth = queue.pop(0)
+        if cat in seen:
+            continue
+        seen.add(cat)
+        cont = {}
+        while True:
+            j = commons_api(action="query", list="categorymembers", cmtitle=cat, cmtype="file|subcat",
+                            cmlimit="500", **cont)
+            for m in j["query"]["categorymembers"]:
+                if m["ns"] == 6 and m["title"] not in files:
+                    files.append(m["title"])
+                elif m["ns"] == 14 and depth < max_depth and not any(s in m["title"] for s in COMMONS_SKIP_CATS):
+                    queue.append((m["title"], depth + 1))
+            if "continue" not in j:
+                break
+            cont = {"cmcontinue": j["continue"]["cmcontinue"]}
+    return files
+
+
+def download_commons():
+    """Photos of COMMONS_CATEGORIES as ~960 px thumbnails, one request at a time (Wikimedia rate limits).
+    Files named as mixes are skipped. Safe to stop and run again."""
+    for breed, category in COMMONS_CATEGORIES.items():
+        out_dir = COMMONS_DIR / "images" / breed
+        if (out_dir / "sources.csv").exists():
+            print(f"Commons {breed}: already in {out_dir}, skipping")
+            continue
+        print(f"Commons {breed}: listing {category} ...")
+        titles = [t for t in commons_files(category)
+                  if t.lower().endswith((".jpg", ".jpeg", ".png")) and "mix" not in t.lower()]
+        print(f"Commons {breed}: {len(titles)} photos, downloading (slow on purpose) ...")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        sources = []
+        for i in range(0, len(titles), 50):  # imageinfo takes up to 50 titles
+            j = commons_api(action="query", prop="imageinfo", iiprop="url|extmetadata", iiurlwidth="960",
+                            titles="|".join(titles[i:i + 50]))
+            for page in j["query"]["pages"].values():
+                info = page["imageinfo"][0]
+                meta = info.get("extmetadata", {})
+                url = info.get("thumburl") or info["url"]
+                name = f"{page['pageid']}{Path(urllib.parse.urlparse(url).path).suffix.lower()}"
+                if not (out_dir / name).exists():
+                    (out_dir / name).write_bytes(commons_get(url))
+                sources.append({"filename": f"{breed}/{name}", "title": page["title"],
+                                "source_url": info["descriptionurl"],
+                                "license": meta.get("LicenseShortName", {}).get("value", ""),
+                                "author": meta.get("Artist", {}).get("value", "")})
+            print(f"  Commons {breed}: {len(sources)}/{len(titles)}")
+        # written last, so it only exists if the whole breed succeeded
+        with open(out_dir / "sources.csv", "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=list(sources[0].keys()))
+            writer.writeheader()
+            writer.writerows(sources)
+        print(f"Commons {breed}: done")
+
+
+def download_kaggle_cats_ext():
+    """Oxford IIIT Cats Extended-10k: one ~1 GB zip, unpacked to <breed>/<file>."""
+    if (CATS_EXT_DIR / "images").exists():
+        print(f"Kaggle cats extended: already in {CATS_EXT_DIR}, skipping")
+        return
+    if (REPO_ROOT / "kaggle.json").exists():  # token in the project root (git-ignored)
+        os.environ["KAGGLE_CONFIG_DIR"] = str(REPO_ROOT)
+    from kaggle.api.kaggle_api_extended import KaggleApi  # here: importing kaggle needs the token
+
+    api = KaggleApi()
+    api.authenticate()
+    print("Kaggle cats extended: downloading (~1 GB) ...")
+    CATS_EXT_DIR.mkdir(parents=True, exist_ok=True)
+    api.dataset_download_files(CATS_EXT_KAGGLE, path=CATS_EXT_DIR, quiet=False)
+    archive = CATS_EXT_DIR / (CATS_EXT_KAGGLE.split("/")[1] + ".zip")
+    print("Kaggle cats extended: extracting ...")
+    tmp = CATS_EXT_DIR / "images_partial"
+    with zipfile.ZipFile(archive) as z:
+        for name in z.namelist():
+            parts = name.split("/")  # CatBreedsRefined-v3/<breed>/<file>
+            if name.endswith("/") or len(parts) != 3 or ".." in parts:
+                continue
+            breed = parts[1].replace("Bristish", "British").replace(" ", "_")  # typo in the dataset
+            out = tmp / breed / parts[2]
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(z.read(name))
+    rename_retry(tmp, CATS_EXT_DIR / "images")  # only exists once extraction finished
+    archive.unlink()
+    print("Kaggle cats extended: done")
+
+
 def count_jpgs(folder):
     """Count .jpg files in a folder and its subfolders."""
     return sum(1 for _ in folder.rglob("*.jpg"))
@@ -271,6 +439,9 @@ def main():
     download_dalmatian()
     download_extra_breeds()
     download_other()
+    download_hf_catbreeds()
+    download_kaggle_cats_ext()
+    download_commons()
 
     print("\nimage counts (expected: 7390 / 20580 / 1350 / 12090 / 216):")
     print("  oxford:            ", count_jpgs(RAW_DIR / "oxford" / "images"))

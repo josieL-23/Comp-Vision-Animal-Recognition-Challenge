@@ -1,0 +1,13 @@
+# Python 3.13. Versions as used in our .venv.
+# GPU: install torch/torchvision from https://pytorch.org first (e.g. the CUDA 12.8 build), then this file.
+torch==2.11.0
+torchvision==0.26.0
+numpy==2.5.5
+pandas==3.1.2
+pillow==13.0.0
+tqdm==4.70.1
+scikit-learn            # needed by inference.py (not yet in our .venv)
+datasets==5.2.0         # 01_download_data.py (ImageNet parts from Hugging Face)
+open_clip_torch==4.3.0  # 04_clip_filter.py
+kaggle==2.2.5           # 01_download_data.py (cats extended)
+six==1.17.0             # kaggle needs it but does not install it
