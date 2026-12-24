@@ -39,18 +39,18 @@ class VGG11Style(nn.Module):
         self.bn8 = nn.BatchNorm2d(256)
 
         self.relu = nn.ReLU()
-        self.pool = nn.MaxPool2d(kernel_size=2)
+        self.maxpool = nn.MaxPool2d(kernel_size=2)
         self.glavg = nn.AdaptiveAvgPool2d(1)
         self.fc = nn.Linear(256, num_classes)  # computes one score per class
     def forward(self, x):
-        x = self.pool(self.relu(self.bn1(self.conv1(x))))   # layer 1 + pool
-        x = self.pool(self.relu(self.bn2(self.conv2(x))))   # layer 2 + pool
-        x = self.relu(self.bn3(self.conv3(x)))              # layer 3
-        x = self.pool(self.relu(self.bn4(self.conv4(x))))   # layer 4 + pool
-        x = self.relu(self.bn5(self.conv5(x)))              # layer 5
-        x = self.pool(self.relu(self.bn6(self.conv6(x))))   # layer 6 + pool
-        x = self.relu(self.bn7(self.conv7(x)))              # layer 7
-        x = self.pool(self.relu(self.bn8(self.conv8(x))))   # layer 8 + pool
+        x = self.maxpool(self.relu(self.bn1(self.conv1(x))))   # layer 1 + maxpool
+        x = self.maxpool(self.relu(self.bn2(self.conv2(x))))   # layer 2 + maxpool
+        x = self.relu(self.bn3(self.conv3(x)))                 # layer 3
+        x = self.maxpool(self.relu(self.bn4(self.conv4(x))))   # layer 4 + maxpool
+        x = self.relu(self.bn5(self.conv5(x)))                 # layer 5
+        x = self.maxpool(self.relu(self.bn6(self.conv6(x))))   # layer 6 + maxpool
+        x = self.relu(self.bn7(self.conv7(x)))                 # layer 7
+        x = self.maxpool(self.relu(self.bn8(self.conv8(x))))   # layer 8 + maxpool
         x = self.glavg(x)
         x = torch.flatten(x, 1)  # reshape 4D -> 2D 
         return self.fc(x)
