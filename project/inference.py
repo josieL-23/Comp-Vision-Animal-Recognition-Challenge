@@ -66,12 +66,8 @@ DETECTOR_THRESHOLD = 0.1
 REJECT_CLASS = 20 
 
 
-class Model(nn.Module):     # Model inherits from nn.Module
-    """TODO (students): replace this with your own model.
-
-    Contract: given a PIL image, return a class index in {-1, 0, ..., 19}.
-    The placeholder below is a uniform random guesser so the script runs.
-    """
+class Model(nn.Module):     
+  
     def __init__(self):
         super().__init__()
         self.detector = YOLO("yolo26m.pt")
@@ -114,7 +110,7 @@ class Model(nn.Module):     # Model inherits from nn.Module
             if areas[i]> largest_area :
                 prediction = labels[i]
                 largest_area = areas[i]
-                
+
         return prediction
 
 
