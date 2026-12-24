@@ -2,28 +2,55 @@ import torch
 import torch.nn as nn
 
 class VGG11Style(nn.Module):
-    def __init__(self):
+
+    def __init__(self, num_classes: int = 21):
         super().__init__()
-        inchannels = [3,32,64,128,128,256,256,256]
-        outchannels = [32,64,128,128,256,256,256,256]  
-        self.pool_layers= [1,2,4,6,8] 
-        self.convs = nn.ModuleList()
-        self.batchn = nn.ModuleList()                                                                                        
-        for i,j in zip (inchannels,outchannels) : 
-            self.convs.append(nn.Conv2d(in_channels=i,out_channels=j,kernel_size=3,stride=1,padding=1))
-            self.batchn.append(nn.BatchNorm2d(j))
-        
+
+        # layer 1
+        self.conv1 = nn.Conv2d(in_channels=3, out_channels=32, kernel_size=3, stride=1, padding=1)
+        self.bn1 = nn.BatchNorm2d(32)
+
+        # layer 2
+        self.conv2 = nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3, stride=1, padding=1)
+        self.bn2 = nn.BatchNorm2d(64)
+
+        # layer 3
+        self.conv3 = nn.Conv2d(in_channels=64, out_channels=128, kernel_size=3, stride=1, padding=1)
+        self.bn3 = nn.BatchNorm2d(128)
+
+        # layer 4
+        self.conv4 = nn.Conv2d(in_channels=128, out_channels=128, kernel_size=3, stride=1, padding=1)
+        self.bn4 = nn.BatchNorm2d(128)
+
+        # layer 5
+        self.conv5 = nn.Conv2d(in_channels=128, out_channels=256, kernel_size=3, stride=1, padding=1)
+        self.bn5 = nn.BatchNorm2d(256)
+
+        # layer 6
+        self.conv6 = nn.Conv2d(in_channels=256, out_channels=256, kernel_size=3, stride=1, padding=1)
+        self.bn6 = nn.BatchNorm2d(256)
+
+        # layer 7
+        self.conv7 = nn.Conv2d(in_channels=256, out_channels=256, kernel_size=3, stride=1, padding=1)
+        self.bn7 = nn.BatchNorm2d(256)
+
+        # layer 8
+        self.conv8 = nn.Conv2d(in_channels=256, out_channels=256, kernel_size=3, stride=1, padding=1)
+        self.bn8 = nn.BatchNorm2d(256)
+
+        self.relu = nn.ReLU()
         self.pool = nn.MaxPool2d(kernel_size=2)
-        self.glavg = nn.AdaptiveAvgPool2d(1)  # averages each feature map to 1x1
-        self.relu = torch.nn.ReLU()
-        self.fc = nn.Linear(256,21)   # maps 256 averaged feature values to 21 class scores 
+        self.glavg = nn.AdaptiveAvgPool2d(1)
+        self.fc = nn.Linear(256, num_classes)  # computes one score per class
     def forward(self, x):
-        for i in range(len(self.convs)):
-            x = self.relu(self.batchn[i](self.convs[i](x)))
-            if (i+1) in self.pool_layers:  # i is zero based
-               x = self.pool(x)
-
-        x= self.glavg(x)
-        x=torch.flatten(x,1) #reshape 4D to 2D (fc needs input 2d)
+        x = self.pool(self.relu(self.bn1(self.conv1(x))))   # layer 1 + pool
+        x = self.pool(self.relu(self.bn2(self.conv2(x))))   # layer 2 + pool
+        x = self.relu(self.bn3(self.conv3(x)))              # layer 3
+        x = self.pool(self.relu(self.bn4(self.conv4(x))))   # layer 4 + pool
+        x = self.relu(self.bn5(self.conv5(x)))              # layer 5
+        x = self.pool(self.relu(self.bn6(self.conv6(x))))   # layer 6 + pool
+        x = self.relu(self.bn7(self.conv7(x)))              # layer 7
+        x = self.pool(self.relu(self.bn8(self.conv8(x))))   # layer 8 + pool
+        x = self.glavg(x)
+        x = torch.flatten(x, 1)  # reshape 4D -> 2D 
         return self.fc(x)
-
