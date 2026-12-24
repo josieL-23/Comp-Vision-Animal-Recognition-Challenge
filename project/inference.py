@@ -28,6 +28,10 @@ import torch.nn as nn
 from PIL import Image
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from tqdm import tqdm
+from ultralytics import YOLO
+from vgg11_style import VGG11Style
+# TODO: import the eval transform once preprocessing.py exists, e.g.
+# from preprocessing import <eval_transform_name>
 
 REJECT = -1
 
@@ -55,7 +59,12 @@ CLASSES = [
     "Dalmatian",          # 18
     "Rottweiler",         # 19
 ]
+
 NUM_CLASSES = len(CLASSES)
+COCO_CAT, COCO_DOG = 15, 16  # coco class ids
+DETECTOR_THRESHOLD = 0.1
+REJECT_CLASS = 20 
+
 
 class Model(nn.Module):     # Model inherits from nn.Module
     """TODO (students): replace this with your own model.
@@ -63,11 +72,50 @@ class Model(nn.Module):     # Model inherits from nn.Module
     Contract: given a PIL image, return a class index in {-1, 0, ..., 19}.
     The placeholder below is a uniform random guesser so the script runs.
     """
+    def __init__(self):
+        super().__init__()
+        self.detector = YOLO("yolo26m.pt")
+        self.cnn = VGG11Style()
+        # TODO: load the trained weights once they exist
+        self.cnn.eval()
+        # TODO: use the eval transform from preprocessing.py
+        self.transform = None
 
     # param: forward takes a PIL image
     # return: predicted class index
     def forward(self, image: Image.Image) -> int:
-        return random.randint(-1, NUM_CLASSES - 1)
+        # 1. detect cats and dogs
+        result = self.detector(image,conf=DETECTOR_THRESHOLD,classes=[COCO_CAT,COCO_DOG],verbose = False)[0]
+        boxes = result.boxes.xyxy.tolist()  
+
+        # 2. no cat or dog found -> reject
+        if len(boxes) == 0:
+            return REJECT
+
+        crops = []
+        areas = []
+        for box in boxes :
+            x1, y1, x2, y2 = box  # top left : (x1,y1)  bottom-right : (x2,y2)
+            crop = image.crop((x1,y1,x2,y2))
+            crop = self.transform(crop) #TODO get thet transform ( preprocessing file from slah )
+            crops.append(crop) 
+            area =  (x2 - x1) * (y2 - y1)  
+            areas.append(area)
+           
+        crops = torch.stack(crops)  # list of tensors -> one tensor  with all the crops 
+        scores = self.cnn(crops)
+        labels = scores.argmax(dim=1).tolist() 
+
+        largest_area = 0
+        prediction = REJECT
+        for i in range (len(labels)):
+            if labels[i] == REJECT_CLASS: 
+                continue
+            if areas[i]> largest_area :
+                prediction = labels[i]
+                largest_area = areas[i]
+                
+        return prediction
 
 
 if __name__ == "__main__":
@@ -76,7 +124,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     df = pd.read_csv(args.image_folder / "labels.csv")
-    model = Model().eval()
+    model = Model().eval()  # calls the model 
 
     y_true, y_pred = [], []
     with torch.no_grad():
