@@ -1,7 +1,7 @@
 """Build data/pets: up to 500 images per breed + 500 reject images, split 80/10/10,
 in the format inference.py reads (numbered images + labels.csv with filename,label).
 
-    .venv\\Scripts\\python dataset\\05_build_dataset.py
+    .venv\\Scripts\\python project\\dataset\\05_build_dataset.py
 """
 
 import csv

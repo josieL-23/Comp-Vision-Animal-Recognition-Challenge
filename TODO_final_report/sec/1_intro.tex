@@ -1,0 +1,17 @@
+\section{Introduction}
+\label{sec:intro}
+This project produces a fine-grained animal recognition system that classifies 
+a given input image as one of 20 cat and dog breeds. The system returns -1 if
+the image displays no animal or an animal not belonging to any of the 20 target 
+classes. This is a supervised 21-way classification problem (20 target 
+classes and one reject class), solved by combining YOLO26m~\cite{yolo26}, an
+'off-the-shelf' object detector, with a CNN.
+\section{Literature}
+Parkhi et al.~\cite{parkhi2012pets} introduced the Oxford-IIIT Pet dataset and classified 37 cat and dog breeds, reaching about 59\% accuracy.
+They first located the animal's head and body, described its fur with SIFT features designed by hand, and decided the breed with an SVM.
+Like them, we first locate the animal, but with a pretrained detector, and then use a CNN that learns both the features and the breed decision from the data.
+For this CNN, we build on two well-known architectures.
+VGG~\cite{vgg} showed that deeper networks of small $3\times3$ convolutions improve accuracy,
+and He et al.~\cite{he2016resnet} introduced residual connections, because very deep plain networks have a higher training error than shallower ones.
+Both were trained on 1.2 million ImageNet images, while we train our networks on far fewer images
+to test whether depth and residual connections still help.

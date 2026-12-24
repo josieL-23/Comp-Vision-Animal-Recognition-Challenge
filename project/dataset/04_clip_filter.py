@@ -1,6 +1,6 @@
 """Check breed labels with CLIP.
 
-    .venv\\Scripts\\python dataset\\04_clip_filter.py
+    .venv\\Scripts\\python project\\dataset\\04_clip_filter.py
 
 Open Images: keep a photo only if CLIP's best guess is its label
   -> data/raw/openimages/clip_filter.csv (ImageID, class_id, clip_guess, keep).

@@ -9,11 +9,11 @@ detector, find bounding boxes, crop the largest animal, classify the crop,
 decide when to return -1, and so on.
 
 The script reads `labels.csv` from the image folder, with columns
-`filename,label`, where `label` is the integer class index from CLASSES (or -1
-for confounders / images with no target species). The images themselves are a
-flat, numbered set (0001.jpg, 0002.jpg, ...) sitting next to `labels.csv`. The
-script runs your model on every image and prints the standard classification
-metrics.
+`filename,label`, where `label` is the integer class
+index from CLASSES (or -1 for confounders / images with no target species). 
+The images themselves are a flat, numbered set (0001.jpg, 0002.jpg, ...) sitting
+next to `labels.csv`. The script runs your model on every image and prints the 
+standard classification metrics.
 
     python inference.py --image-folder <folder>
 """
@@ -57,14 +57,15 @@ CLASSES = [
 ]
 NUM_CLASSES = len(CLASSES)
 
-
-class Model(nn.Module):
+class Model(nn.Module):     # Model inherits from nn.Module
     """TODO (students): replace this with your own model.
 
     Contract: given a PIL image, return a class index in {-1, 0, ..., 19}.
     The placeholder below is a uniform random guesser so the script runs.
     """
 
+    # param: forward takes a PIL image
+    # return: predicted class index
     def forward(self, image: Image.Image) -> int:
         return random.randint(-1, NUM_CLASSES - 1)
 

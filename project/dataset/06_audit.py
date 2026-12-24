@@ -1,7 +1,7 @@
 """Read-only audits.
 
-    .venv\\Scripts\\python dataset\\06_audit.py [out_dir]          raw data + course validation
-    .venv\\Scripts\\python dataset\\06_audit.py --dataset <folder>  a built dataset (data/pets)
+    .venv\\Scripts\\python project\\dataset\\06_audit.py [out_dir]          raw data + course validation
+    .venv\\Scripts\\python project\\dataset\\06_audit.py --dataset <folder>  a built dataset (data/pets)
 
 Raw audit writes images.csv, duplicates.csv, stanford_boxes.csv to out_dir (default data/audit_raw).
 """

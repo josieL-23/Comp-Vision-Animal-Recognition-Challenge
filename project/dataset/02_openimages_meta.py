@@ -1,6 +1,6 @@
 """Stream Open Images V7 metadata and keep only rows for our 20 breeds (+ Cat/Dog boxes).
 
-    .venv\\Scripts\\python dataset\\02_openimages_meta.py
+    .venv\\Scripts\\python project\\dataset\\02_openimages_meta.py
 
 Output: data/raw/openimages/meta/{labels,boxes,info}.csv
 """

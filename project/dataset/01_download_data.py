@@ -1,7 +1,7 @@
 """Download all raw datasets into data/raw/ (skips any dataset that is already there).
 
 Run from anywhere:
-    .venv\\Scripts\\python dataset\\01_download_data.py
+    .venv\\Scripts\\python project\\dataset\\01_download_data.py
 """
 
 import csv
@@ -101,7 +101,7 @@ COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 COMMONS_UA = "pet-breed-dataset/1.0 (university course project; python-urllib)"
 COMMONS_SKIP_CATS = ("in art", "History of", "Art ", "drawings", "paintings", "stamps", "postcards")
 
-# Oxford's 12 cat breeds extended to ~850 each (Kaggle; needs kaggle.json in the project root)
+# Oxford's 12 cat breeds extended to ~850 each (Kaggle; needs kaggle.json in the repository root)
 CATS_EXT_KAGGLE = "doctrinek/oxford-iiit-cats-extended-10k"
 CATS_EXT_DIR = RAW_DIR / "kaggle_cats_ext"
 
@@ -401,7 +401,7 @@ def download_kaggle_cats_ext():
     if (CATS_EXT_DIR / "images").exists():
         print(f"Kaggle cats extended: already in {CATS_EXT_DIR}, skipping")
         return
-    if (REPO_ROOT / "kaggle.json").exists():  # token in the project root (git-ignored)
+    if (REPO_ROOT / "kaggle.json").exists():  # token in the repository root (git-ignored)
         os.environ["KAGGLE_CONFIG_DIR"] = str(REPO_ROOT)
     from kaggle.api.kaggle_api_extended import KaggleApi  # here: importing kaggle needs the token
 

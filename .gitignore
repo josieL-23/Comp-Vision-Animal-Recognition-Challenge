@@ -1,5 +1,7 @@
-data/*
-!data/validation/
+project/data/*
+!project/data/validation/
+# old location, before the move into project/
+/data/
 .venv/
 kaggle.json
 __pycache__/

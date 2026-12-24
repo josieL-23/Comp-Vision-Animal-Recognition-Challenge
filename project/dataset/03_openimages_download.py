@@ -1,6 +1,6 @@
 """Download up to CAP Open Images photos per breed (resized to MAX_SIDE) using meta/ from 02_openimages_meta.py.
 
-    .venv\\Scripts\\python dataset\\03_openimages_download.py
+    .venv\\Scripts\\python project\\dataset\\03_openimages_download.py
 
 Only from the official S3 mirror. Photos that are not there (http_404) are skipped: their only other
 copy is on Flickr, which is slow and rate-limited, and we have enough data without them.
