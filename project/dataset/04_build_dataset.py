@@ -1,51 +1,38 @@
-"""Build data/pets: up to 500 images per breed + 500 reject images, split 80/10/10,
-in the format inference.py reads (numbered images + labels.csv with filename,label).
+"""Build data/pets in the format inference.py reads (numbered images + labels.csv with filename,label).
 
-    .venv\\Scripts\\python project\\dataset\\05_build_dataset.py
+Every breed gets up to PER_CLASS photos, spread evenly over its sources. That is more than the 500 train +
+50 dev + 50 test crops we want: 06 drops photos where YOLO finds no animal and leaves out the spare ones.
+
+    .venv\\Scripts\\python project\\dataset\\04_build_dataset.py
 """
 
 import csv
 import json
 import random
-import zipfile
 from collections import Counter, defaultdict
 from multiprocessing import Pool
 
 import numpy as np
 from PIL import Image, ImageOps
 
-from classes import CLASS_TO_LABEL, CLASSES, REJECT, label_of
-from common import CAT_SOURCES, DATA_DIR as DATA, RAW_DIR as RAW, TRUSTED_SOURCES, cat_source_images, phash
+from common import CAT_SOURCES, DATA_DIR as DATA, RAW_DIR as RAW, TRUSTED_SOURCES, cat_source_images, openimages_rows, phash
+from classes import CLASSES, LOOK_ALIKES, REJECT, label_of
 OUT = DATA / "pets"
 
 SEED = 0
-PER_CLASS = 500
-REJECT_TOTAL = 500
+PER_CLASS = 680
+REJECT_OTHER = 1000        # other animals and objects (YOLO finds no animal in many of the objects)
+REJECT_LOOK_ALIKES = 1300  # breeds that look like a target breed
+REJECT_BREEDS = 1300       # all other cat and dog breeds
+MIN_EVAL = 50  # dev and test photos per class
 MAX_HASH_DISTANCE = 5  # pHash bits; at most this many different bits = duplicate
 SOURCES = ["oxford", "commons", "kaggle_cats_ext", "openimages", "stanford", "tsinghua", "imagenet_dalmatian",
-           "imagenet_breeds", "imagenet_other", "hf_catbreeds"]  # best first
-CLASS_NAMES = [c.replace("_", " ") for c in CLASSES]  # as CLIP guesses them (04)
-
-
-def extract_tsinghua():
-    """Unpack only our dog breeds from the Tsinghua zip (done once)."""
-    target = RAW / "tsinghua" / "images"
-    if not target.exists():
-        with zipfile.ZipFile(RAW / "tsinghua" / "low-resolution.zip") as z:
-            for name in z.namelist():
-                parts = name.split("/")
-                if name.endswith("/") or len(parts) < 3:
-                    continue
-                breed = parts[-2].split("-", 2)[-1].lower().replace("shiba_dog", "shiba_inu")
-                if breed in CLASS_TO_LABEL:
-                    out = target / breed / parts[-1]
-                    out.parent.mkdir(parents=True, exist_ok=True)
-                    out.write_bytes(z.read(name))
-    return target
+           "imagenet_breeds", "imagenet_other", "hf_catbreeds"]  # best first: of two duplicates the better one stays
+CLASS_NAMES = [c.replace("_", " ") for c in CLASSES]  # as CLIP guesses them (03)
 
 
 def read_clip(path):
-    """CLIP guesses from 04: path -> guessed name."""
+    """CLIP guesses from 03: path -> guessed name."""
     with open(path, encoding="utf-8") as f:
         return {r["path"]: r["clip_guess"] for r in csv.DictReader(f)}
 
@@ -75,14 +62,13 @@ def collect(log):
     found = []
     for p in (RAW / "oxford" / "images").glob("*.jpg"):
         found.append((p, "oxford", p.stem.rsplit("_", 1)[0]))
-    with open(RAW / "openimages" / "clip_filter.csv", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            if r["keep"] == "True":  # only photos where CLIP agrees with the label
-                found.append((RAW / "openimages" / "images" / f"{r['ImageID']}.jpg", "openimages",
-                              CLASSES[int(r["class_id"])]))
+    for r in openimages_rows():
+        if r["keep"] == "True":  # only photos where CLIP agrees with the label
+            found.append((RAW / "openimages" / "images" / f"{r['ImageID']}.jpg", "openimages",
+                          CLASSES[int(r["class_id"])]))
     for p in (RAW / "stanford" / "Images").glob("*/*.jpg"):
         found.append((p, "stanford", p.parent.name.split("-", 1)[1]))
-    for p in extract_tsinghua().glob("*/*"):
+    for p in (RAW / "tsinghua" / "images").glob("*/*"):
         found.append((p, "tsinghua", p.parent.name))
     for p in (RAW / "imagenet_dalmatian").glob("*/*.jpg"):
         found.append((p, "imagenet_dalmatian", "dalmatian"))
@@ -90,8 +76,8 @@ def collect(log):
         found.append((p, "imagenet_breeds", p.parent.name))
     for p in (RAW / "imagenet_other").glob("*/*.jpg"):  # other animals/objects -> reject
         found.append((p, "imagenet_other", p.parent.name))
-    for s in cat_clip:  # sources that are downloaded and CLIP-checked (04)
-        found += [(p, s, b) for p, b in cat_source_images(s)]
+    for s in cat_clip:  # sources that are downloaded and CLIP-checked (03)
+        found += [(p, s, b) for p, b in cat_source_images(s) if f"{p.parent.name}/{p.name}" in cat_clip[s]]
 
     items = [{"path": p, "source": s, "breed": b.lower(),
               "label": REJECT if s == "imagenet_other" else label_of(b)} for p, s, b in found]
@@ -145,37 +131,43 @@ def remove_duplicates(items, log):
     return kept
 
 
-def choose(items, rng, log):
-    """Up to PER_CLASS images per breed (best sources first) and REJECT_TOTAL reject images,
-    spread evenly over the reject groups (look-alike breeds + ImageNet other classes)."""
-    chosen = []
-    for label in range(len(CLASSES)):
-        group = [x for x in items if x["label"] == label]
-        rng.shuffle(group)
-        group.sort(key=lambda x: SOURCES.index(x["source"]))  # best source first, random inside a source
-        chosen += group[:PER_CLASS]
-        log += [{**x, "reason": "not needed (class already has 500)"} for x in group[PER_CLASS:]]
-
-    by_breed = defaultdict(list)
+def round_robin(items, key, rng):
+    """Shuffled items, one per group (e.g. source) per round: small groups are used up, big ones fill the rest."""
+    groups = defaultdict(list)
     for x in items:
-        if x["label"] == REJECT:
-            by_breed[x["breed"]].append(x)
-    groups = [by_breed[b] for b in sorted(by_breed)]
+        groups[x[key]].append(x)
+    groups = [groups[name] for name in sorted(groups)]
     for g in groups:
         rng.shuffle(g)
-    # round robin: one image per group per round, so small groups are used up and big ones fill the rest
-    rejects = [g[i] for i in range(max(map(len, groups))) for g in groups if i < len(g)]
-    return chosen + rejects[:REJECT_TOTAL]
+    return [g[i] for i in range(max(map(len, groups), default=0)) for g in groups if i < len(g)]
+
+
+def choose(items, rng, log):
+    """PER_CLASS photos per breed, spread evenly over the sources, and three kinds of rejects,
+    each spread evenly over its breeds or animals."""
+    parts = [([x for x in items if x["label"] == label], "source", PER_CLASS) for label in range(len(CLASSES))]
+    rejects = [x for x in items if x["label"] == REJECT]
+    other = [x for x in rejects if x["source"] == "imagenet_other"]
+    breeds = [x for x in rejects if x["source"] != "imagenet_other"]
+    parts += [(other, "breed", REJECT_OTHER),
+              ([x for x in breeds if x["breed"] in LOOK_ALIKES], "breed", REJECT_LOOK_ALIKES),
+              ([x for x in breeds if x["breed"] not in LOOK_ALIKES], "breed", REJECT_BREEDS)]
+    chosen = []
+    for group, key, number in parts:
+        group = round_robin(group, key, rng)
+        chosen += group[:number]
+        log += [{**x, "reason": "not needed (enough photos)"} for x in group[number:]]
+    return chosen
 
 
 def split(chosen, rng):
-    """80/10/10 per class: first 10% dev, next 10% test, rest train."""
+    """Per class: 1/12 dev, 1/12 test (at least MIN_EVAL each), rest train, so 500/50/50 plus spares."""
     by_label = defaultdict(list)
     for x in chosen:
         by_label[x["label"]].append(x)
     for group in by_label.values():
         rng.shuffle(group)
-        n = round(0.1 * len(group))
+        n = max(MIN_EVAL, round(len(group) / 12))
         for i, x in enumerate(group):
             x["split"] = "dev" if i < n else "test" if i < 2 * n else "train"
 
@@ -210,12 +202,13 @@ def write_dataset(chosen, rng, log):
     write_csv(OUT / "changes_log.csv", log, ["original_path", "source", "breed", "label", "reason"])
 
     # Open Images photos are CC BY 2.0: every used photo needs its author credited
-    with open(RAW / "openimages" / "meta" / "info.csv", encoding="utf-8") as f:
-        info = {r["ImageID"]: r for r in csv.DictReader(f)}
-    credits = [{"split": x["split"], "filename": x["filename"], **info[x["path"].stem]}
-               for x in manifest if x["source"] == "openimages"]
-    write_csv(OUT / "attribution_openimages.csv", credits,
-              ["split", "filename", "ImageID", "Author", "License", "OriginalLandingURL"])
+    used = [x for x in manifest if x["source"] == "openimages"]
+    if used:
+        with open(RAW / "openimages" / "meta" / "info.csv", encoding="utf-8") as f:
+            info = {r["ImageID"]: r for r in csv.DictReader(f)}
+        credits = [{"split": x["split"], "filename": x["filename"], **info[x["path"].stem]} for x in used]
+        write_csv(OUT / "attribution_openimages.csv", credits,
+                  ["split", "filename", "ImageID", "Author", "License", "OriginalLandingURL"])
     return manifest
 
 
@@ -237,7 +230,7 @@ def main():
     print(f"{'class':<20}{'train':>6}{'dev':>5}{'test':>5}{'total':>7}")
     for name in CLASSES + ["reject"]:
         c = [counts[(name, s)] for s in ("train", "dev", "test")]
-        print(f"{name:<20}{c[0]:>6}{c[1]:>5}{c[2]:>5}{sum(c):>7}" + ("   < 500" if sum(c) < 500 else ""))
+        print(f"{name:<20}{c[0]:>6}{c[1]:>5}{c[2]:>5}{sum(c):>7}" + ("   < 600" if sum(c) < 600 else ""))
     print("removed/unused:", dict(Counter(x["reason"].split(" (")[0] for x in log)))
     (OUT / "build_info.json").write_text(json.dumps(
         {"seed": SEED, "sources_best_first": SOURCES, "counts": {f"{k[0]}/{k[1]}": v for k, v in counts.items()}},

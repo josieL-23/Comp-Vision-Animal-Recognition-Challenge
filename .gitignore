@@ -1,9 +1,8 @@
 project/data/*
 !project/data/validation/
-# old location, before the move into project/
-/data/
 .venv/
 kaggle.json
+*.pt
 __pycache__/
 *.aux
 *.bbl

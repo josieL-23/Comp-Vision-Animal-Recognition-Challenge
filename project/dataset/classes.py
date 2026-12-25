@@ -27,13 +27,11 @@ CLASSES = [
     "Dalmatian",          # 18
     "Rottweiler",         # 19
 ]
-CAT_LABELS = range(0, 10)
-DOG_LABELS = range(10, 20)
 
 # lower-case name -> label, e.g. "golden_retriever" -> 15
 CLASS_TO_LABEL = {name.lower(): label for label, name in enumerate(CLASSES)}
 
-# Non-target breeds that look like a target breed -> label REJECT
+# Non-target breeds that look like a target breed: 04 takes extra many of them as rejects
 LOOK_ALIKES = {
     "egyptian_mau",        # Bengal, Abyssinian
     "russian_blue",        # Bombay, British Shorthair
@@ -42,7 +40,6 @@ LOOK_ALIKES = {
     "keeshond",            # Samoyed
     "pomeranian",          # Samoyed
     "malamute",            # Siberian Husky
-    "eskimo_dog",          # Siberian Husky
     "malinois",            # German Shepherd
     "labrador_retriever",  # Golden Retriever
     "doberman",            # Rottweiler
@@ -52,13 +49,19 @@ LOOK_ALIKES = {
     "pembroke",            # Shiba Inu
 }
 
+# Can't be told apart from a target breed by eye, so they would only confuse the CNN: never used
+EXCLUDED = {
+    "eskimo_dog",          # Siberian Husky
+    "exotic_shorthair",    # Persian with short hair
+}
+
 
 def label_of(breed):
-    """Breed name -> 0..19, REJECT (look-alike) or None (not used)."""
+    """Breed name -> 0..19, REJECT (any other breed) or None (EXCLUDED)."""
     breed = breed.lower()
     if breed in CLASS_TO_LABEL:
         return CLASS_TO_LABEL[breed]
-    return REJECT if breed in LOOK_ALIKES else None
+    return None if breed in EXCLUDED else REJECT
 
 
 def _check_inference_order():
