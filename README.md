@@ -4,16 +4,32 @@ SEP2026WiSe
 Fine-grained recognition of 20 cat and dog breeds, plus "reject" (-1) when no target breed is in the image.
 The class order is fixed by the chair in `inference.py`; scripts use the same list from `project/dataset/classes.py`.
 
-## Layout
+## Folder structure
 
 ```
-project/                all code and data
-  inference.py          evaluation harness from the chair (do not change the interface)
-  vgg11_style.py        first candidate CNN
-  dataset/              scripts that download the raw data and build data/pets
-  data/                 not in git, except data/validation/
-prelim_report/          the preliminary report
-TODO_final_report/      the final report (CVPR template)
+project/
+  inference.py               evaluation harness from the chair (do not change the interface)
+  vgg11_style.py             first candidate CNN
+  preprocessing.py           padding, resizing and augmentation
+  pets_loader.py             gives the crops to the CNN in batches
+  dataset/
+    01_download_data.py      download the raw photos
+    02_open_images.py        download the Open Images photos
+    03_clip_filter.py        check the breed labels with CLIP
+    04_build_dataset.py      remove bad photos and duplicates, choose and split
+    05_audit.py              check the result
+    06_crop_animals.py       cut out the animals with YOLO
+    07_write_photo_list.py   write photos.csv
+    get_dataset.py           shortcut: download the finished dataset, skips steps 1 to 7
+    photos.csv               the 14,961 photos we chose: source, label, split, crop box
+    classes.py, common.py, sources.py    shared by the scripts
+  data/                      not in git, except validation/
+    raw/                     downloaded photos (steps 1 and 2)
+    pets/                    chosen photos, uncropped (step 4)
+    pets_crops/              the finished dataset: train/, dev/, test/, each with labels.csv
+    validation/              course validation set, never train on it
+prelim_report/               the preliminary report
+TODO_final_report/           the final report (CVPR template)
 ```
 
 ## Setup
@@ -25,35 +41,78 @@ py -3.13 -m venv .venv
 ```
 For a GPU, install torch/torchvision from https://pytorch.org first (see `requirements.txt`).
 
-## Data
+## Building the dataset
 
-`project/data/validation/` (143 images + `labels.csv`) is the course validation set. **Never train on these images.**
-The build removes any training image that is a near-copy of one of them.
-
-Everything else is downloaded into `project/data/raw/` and built into `project/data/pets/`. Run the scripts in order;
-each one can be run again and continues where it stopped.
+The numbered scripts in `project/dataset/` build the dataset from the raw photos. Run them in order, each as
+`.venv\Scripts\python project\dataset\<script>`. This downloads about 10 GB, and steps 3 and 6 need a GPU to be fast.
 
 | Step | Script | What it does |
 |---|---|---|
-| 1 | `project\dataset\01_download_data.py` | Oxford-IIIT Pet, Stanford Dogs, ImageNet (Dalmatian, target breeds, other animals/objects), web-scraped cat breeds (Hugging Face), Oxford IIIT Cats Extended-10k (Kaggle, needs your `kaggle.json` API token in the repository root; it is git-ignored), Birman photos from Wikimedia Commons (slow on purpose). About 6 GB. |
-| – | by hand | Tsinghua Dogs: download `low-resolution.zip` (and `low-annotations.zip`) from https://cg.cs.tsinghua.edu.cn/ThuDogs/ into `project\data\raw\tsinghua\`. |
-| 2 | `project\dataset\02_openimages_meta.py` | Open Images metadata for our breeds. |
-| 3 | `project\dataset\03_openimages_download.py` | Open Images photos from the official S3 mirror (~3,900 used). **Slow on purpose** (see below). |
-| 4 | `project\dataset\04_clip_filter.py` | Keeps an Open Images photo only if CLIP agrees with its breed label; flags ImageNet Siamese that look like Birman/Ragdoll (GPU recommended). |
-| 5 | `project\dataset\05_build_dataset.py` | Builds `project/data/pets/` (train/dev/test, up to 500 per class + 500 reject). |
-| 6 | `project\dataset\06_audit.py --dataset project\data\pets` | Checks the build and makes contact sheets per class. |
+| 1 | `01_download_data.py` | Downloads all photos of our breeds, look-alike breeds and other animals: Oxford-IIIT Pet, Stanford Dogs, Tsinghua Dogs, ImageNet, two collections of web cat photos (Kaggle, Hugging Face) and Birmans from Wikimedia Commons. |
+| 2 | `02_open_images.py` | Downloads the Open Images photos of our breeds. |
+| 3 | `03_clip_filter.py --hf Abyssinian Bengal Bombay British_Shorthair Maine_Coon Ragdoll Sphynx Persian Siamese Munchkin Scottish_Fold Siberian Turkish_Angora --hf-limit 400` | Checks the breed labels of the web cat photos and Open Images with CLIP. Oxford, Stanford, Tsinghua and most of ImageNet are not checked. |
+| 4 | `04_build_dataset.py` | Removes wrong labels, duplicates and copies of validation photos. Picks up to 680 photos per breed, spread evenly over the sources, and 3,600 rejects, and splits them into train/dev/test: `project/data/pets/`. |
+| 5 | `05_audit.py` | Checks the result and makes contact sheets per class. |
+| 6 | `06_crop_animals.py` | Finds the animal with YOLO26m and saves the crop: the largest cat or dog, or if there is none, the largest other animal (YOLO calls some Samoyeds "bear"). Photos without an animal are dropped. Stops at the numbers in the table above. `inference.py` must use the same rule. |
+| 7 | `07_write_photo_list.py` | Writes `photos.csv`. |
 
-Run each as `.venv\Scripts\python project\dataset\<script>`.
+Nothing is overwritten: rename `project/data/pets/` and `project/data/pets_crops/` first.
 
-`05_build_dataset.py` never overwrites: rename an existing `project/data/pets/` first.
-Its output is in the same format `inference.py` reads (numbered images + `labels.csv`), so you can evaluate on it directly.
+The result is `project/data/pets_crops/`:
 
-### Network warning (steps 1 and 3)
+| | train | dev | test |
+|---|---|---|---|
+| each breed | 500 (Birman 461) | 50 | 50 |
+| reject (other breeds, other animals, objects) | 2,500 | 250 | 250 |
 
-Many fast HTTPS requests get the PC blocked (university network). Step 3 therefore uses one thread,
-~1 s between requests and backs off on 429; a full run takes about 3 hours. The Commons part of step 1
-also goes one request at a time. Don't raise the thread count; if a script stops after repeated 429s,
-wait and run it again.
+### Shortcut: skip steps 1 to 7
 
-About 6,700 Open Images photos are not on S3 (only on Flickr). They are not downloaded: Flickr is slow and
-rate-limited, and the build has enough data without them.
+```
+.venv\Scripts\python project\dataset\get_dataset.py
+```
+
+This gives you exactly our `project/data/pets_crops/` (about 300 MB) in roughly half an hour, without a GPU. It downloads
+only the 14,961 photos that steps 1 to 6 chose (listed in `project/dataset/photos.csv`) and cuts out the animals. If it
+stops, run it again: it continues where it stopped. On the **university network** add `--one-at-a-time`, because many
+downloads at once get the PC blocked there.
+
+## Preprocessing and augmentation
+
+All in `project/preprocessing.py`, so that training and inference can prepare the animals in the same way.
+
+1. **Padding:** the YOLO crop is made square with grey bars, so the animal is never stretched.
+2. **Resizing:** crops are saved with at most 256 px per side (smaller ones are not enlarged). The CNN gets 128x128 RGB,
+   with pixel values scaled to [-1, 1].
+3. **Augmentation:** only for training, and random every time a photo is loaded, so the CNN sees a new version in every
+   epoch. Nothing extra is saved on disk.
+
+| Augmentation | Setting |
+|---|---|
+| Horizontal flip | half of the photos |
+| Rotation | up to 15 degrees either way, corners filled with grey |
+| Zoom | a random square with 60-100% of the picture |
+| Brightness and contrast | up to 30% more or less |
+| Random erasing | a grey patch over 2-15% of the picture, on a quarter of the photos |
+
+We don't change the colours or flip upside down: coat colour separates some breeds (e.g. Bombay and British Shorthair).
+Dev, test and inference use only padding, resizing and scaling (`eval_transform`).
+
+## Training with the dataset
+
+Load it in a script inside `project/`:
+
+```python
+from pets_loader import make_loader
+
+if __name__ == "__main__":  # needed on Windows
+    for images, labels in make_loader("train"):  # images: 32x3x128x128 in [-1, 1], labels: 0..20 (20 = reject)
+        ...
+```
+
+`"train"` is shuffled and augmented; `"dev"` and `"test"` are not. To look at a crop as a PIL image:
+`image, label = PetCrops("project/data/pets_crops/train")[0]` (also in `pets_loader.py`).
+
+## The course validation set
+
+`project/data/validation/` (143 images + `labels.csv`) is for the final evaluation. **Never train on these images.**
+None of our photos is a near-copy of one of them.
