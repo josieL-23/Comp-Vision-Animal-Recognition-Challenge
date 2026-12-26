@@ -29,9 +29,9 @@ from PIL import Image
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from tqdm import tqdm
 from ultralytics import YOLO
+
+from preprocessing import eval_transform
 from vgg11_style import VGG11Style
-# TODO: import the eval transform once preprocessing.py exists, e.g.
-# from preprocessing import <eval_transform_name>
 
 REJECT = -1
 
@@ -65,43 +65,50 @@ COCO_CAT, COCO_DOG = 15, 16  # coco class ids
 DETECTOR_THRESHOLD = 0.1
 REJECT_CLASS = 20 
 
+PROJECT_DIR = Path(__file__).resolve().parent
+DETECTOR_WEIGHTS = PROJECT_DIR / "yolo26m.pt"  
+CNN_WEIGHTS = PROJECT_DIR / "runs" / "vgg11_best.pt"  # made by train.py
+
 
 class Model(nn.Module):     
   
     def __init__(self):
         super().__init__()
-        self.detector = YOLO("yolo26m.pt")
+       
+        self.detect = YOLO(DETECTOR_WEIGHTS).predict
         self.cnn = VGG11Style()
-        # TODO: load the trained weights once they exist
+        self.cnn.load_state_dict(torch.load(CNN_WEIGHTS, map_location="cpu"))
         self.cnn.eval()
-        # TODO: use the eval transform from preprocessing.py
-        self.transform = None
 
     # param: forward takes a PIL image
     # return: predicted class index
     def forward(self, image: Image.Image) -> int:
         # 1. detect cats and dogs
-        result = self.detector(image,conf=DETECTOR_THRESHOLD,classes=[COCO_CAT,COCO_DOG],verbose = False)[0]
-        boxes = result.boxes.xyxy.tolist()  
+        result = self.detect(image, conf=DETECTOR_THRESHOLD, classes=[COCO_CAT, COCO_DOG], verbose=False)[0]
+        boxes = result.boxes.xyxy.tolist()
 
         # 2. no cat or dog found -> reject
         if len(boxes) == 0:
             return REJECT
 
+        # 3. cut out every cat and dog and prepare it for the cnn
         crops = []
         areas = []
         for box in boxes :
             x1, y1, x2, y2 = box  # top left : (x1,y1)  bottom-right : (x2,y2)
             crop = image.crop((x1,y1,x2,y2))
-            crop = self.transform(crop) #TODO get thet transform ( preprocessing file from slah )
+            crop = eval_transform(crop)
             crops.append(crop) 
             area =  (x2 - x1) * (y2 - y1)  
             areas.append(area)
            
         crops = torch.stack(crops)  # list of tensors -> one tensor  with all the crops 
+
+        # 4. the cnn gives one label per crop
         scores = self.cnn(crops)
         labels = scores.argmax(dim=1).tolist() 
 
+        # 5. the largest animal of a target breed wins; if there is none -> reject
         largest_area = 0
         prediction = REJECT
         for i in range (len(labels)):
