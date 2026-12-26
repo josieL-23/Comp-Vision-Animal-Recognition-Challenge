@@ -1,6 +1,8 @@
 project/data/*
 !project/data/validation/
 .venv/
+kaggle.json
+*.pt
 __pycache__/
 *.aux
 *.bbl
