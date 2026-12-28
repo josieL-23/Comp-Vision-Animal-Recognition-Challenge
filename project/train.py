@@ -1,4 +1,5 @@
-"""Train one candidate CNN from scratch. All candidates use the same settings, so the comparison is fair.
+"""Train one candidate CNN from scratch. 
+All candidates use the same settings, so the comparison is fair.
 
 First check that the model can learn at all (it must memorize 50 images):
     .venv\\Scripts\\python project\\train.py --model vgg16 --overfit
@@ -7,8 +8,10 @@ Then train it for real:
     .venv\\Scripts\\python project\\train.py --model vgg16
 
 Output in project/runs/:
-    <model>_best.pt   the weights of the epoch with the best macro-F1 on the development set
-    <model>_log.csv   loss, macro-F1 and learning rate of every epoch, for the plots in the report
+    <model>_best.pt   the weights of the epoch with the best macro-F1 
+                      on the development set
+    <model>_log.csv   loss, macro-F1 and learning rate of every epoch, 
+                      for the plots in the report
 """
 
 import argparse
@@ -27,8 +30,9 @@ from pets_loader import CROPS_DIR, PetCrops, make_loader
 from preprocessing import eval_transform
 from vgg11_style import VGG11Style
 from vgg16_style import VGG16Style
+from resnet18_style import ResNet18Style
 
-MODELS = {"vgg11": VGG11Style, "vgg16": VGG16Style}  # TODO: add Candidate 3 here
+MODELS = {"vgg11": VGG11Style, "vgg16": VGG16Style, "resnet18": ResNet18Style} 
 RUNS_DIR = Path(__file__).resolve().parent / "runs"
 NUM_CLASSES = 21  # 20 breeds + reject
 

@@ -4,7 +4,7 @@ using labelled images.
 """
 
 import torch.nn as nn
-from cnn3 import Cnn3 
+from project.resnet18_style import Cnn3 
 
 resNet = Cnn3()
 
