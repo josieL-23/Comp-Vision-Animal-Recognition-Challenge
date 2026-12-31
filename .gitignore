@@ -1,5 +1,5 @@
 project/data/*
-!project/data/validation/
+!project/data/final_validation/
 .venv/
 kaggle.json
 *.pt

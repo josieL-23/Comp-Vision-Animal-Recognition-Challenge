@@ -127,7 +127,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     df = pd.read_csv(args.image_folder / "labels.csv")
-    model = Model().eval()  # calls the model 
+    model = Model().eval()
 
     y_true, y_pred = [], []
     with torch.no_grad():

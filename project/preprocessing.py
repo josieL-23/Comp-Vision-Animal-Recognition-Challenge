@@ -4,14 +4,14 @@ so the CNN always sees animals prepared in the same way.
     from preprocessing import eval_transform    # dev, test, inference: always the same result
     from preprocessing import train_transform   # training: random changes every time
 
-Both take a PIL crop of one animal (any size) and return a 3x128x128 tensor in [-1, 1].
+Both take a PIL crop of one animal (any size) and return a 3x224x224 tensor in [-1, 1].
 """
 
 from PIL import Image
 from torchvision import transforms as T
 from torchvision.transforms import functional as F
 
-INPUT_SIZE = 128        # CNN input in pixels (width = height)
+INPUT_SIZE = 224        # CNN input in pixels (width = height)
 CROP_SIZE = 256         # crops with a longer side than this are shrunk to it
 GREY = (128, 128, 128)  # colour of the bars (R, G, B); becomes about 0 after normalize()
 

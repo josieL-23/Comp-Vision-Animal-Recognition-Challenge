@@ -5,7 +5,9 @@ each, which is read while it downloads and not saved.
 """
 
 import io
+import shutil
 import tarfile
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -32,7 +34,7 @@ COMMONS_WIDTHS = (960, 500, 330, 250, 120)  # standard sizes from https://w.wiki
 
 
 def open_url(url, start=0):
-    """start = skip this many bytes"""
+    """Open a web address, or continue a stopped download at the byte start."""
     headers = {"User-Agent": USER_AGENT}
     if start:
         headers["Range"] = f"bytes={start}-"
@@ -46,11 +48,13 @@ class ResumingDownload:
     """A big file read from start to end; reconnects where it stopped if the server drops the connection."""
 
     def __init__(self, url, size=None):
+        """Open the file on the website."""
         self.url, self.position = url, 0
         self.response = open_url(url)
         self.size = size or int(self.response.headers["Content-Length"])
 
     def read(self, n):
+        """Read the next part. If the connection breaks, connect again."""
         failures = 0
         while self.position < self.size:
             try:
@@ -72,7 +76,7 @@ class ResumingDownload:
 
 
 def from_tar(url):
-    """path = file name inside the .tar"""
+    """Download photos out of a .tar file."""
     def fetch(paths):
         missing = set(paths)
         with tarfile.open(fileobj=ResumingDownload(url), mode="r|*") as tar:
@@ -86,12 +90,12 @@ def from_tar(url):
 
 
 def open_zip(url):
-    """A .zip on a server: reading one file downloads only that part."""
+    """Open a .zip file on a website without downloading all of it."""
     return zipfile.ZipFile(fsspec.open(url, block_size=2**18).open())
 
 
 def from_zip(url):
-    """path = file name inside the .zip"""
+    """Download single photos out of a .zip file."""
     def fetch(paths):
         with open_zip(url) as z:
             for path in paths:
@@ -99,8 +103,19 @@ def from_zip(url):
     return fetch
 
 
+def from_whole_zip(url):
+    """Download a whole .zip file at once, because Kaggle blocks many small downloads."""
+    def fetch(paths):
+        with tempfile.TemporaryFile() as file:
+            shutil.copyfileobj(ResumingDownload(url), file, 2**20)
+            with zipfile.ZipFile(file) as z:
+                for path in paths:
+                    yield path, z.read(path)
+    return fetch
+
+
 def imagenet_photos(dataset, split, wanted=None):
-    """(row, original file name, file content) of one ImageNet class on Hugging Face; wanted = only these rows."""
+    """Read the photos of one ImageNet class, or only the photos in wanted."""
     with HfFileSystem().open(f"datasets/{dataset}/data/{split}-00000-of-00001.parquet") as f:
         table = parquet.ParquetFile(f)
         first = 0
@@ -116,7 +131,7 @@ def imagenet_photos(dataset, split, wanted=None):
 
 
 def from_imagenet(paths):
-    """path = Hugging Face dataset/split/row, e.g. mlnomad/imnet1k_zebra/train/0003 (one ImageNet class each)"""
+    """Download ImageNet photos."""
     for dataset_split, group in groupby(sorted(paths), key=lambda p: p.rsplit("/", 1)[0]):
         dataset, split = dataset_split.rsplit("/", 1)
         wanted = {int(p.rsplit("/", 1)[1]): p for p in group}
@@ -125,7 +140,7 @@ def from_imagenet(paths):
 
 
 def from_open_images(paths):
-    """path = split/ImageID.jpg. The photos are made at most 1024 px big."""
+    """Download Open Images photos and make them smaller."""
     for path in paths:
         with open_url(OPEN_IMAGES + path) as response:
             photo = Image.open(io.BytesIO(response.read())).convert("RGB")
@@ -136,13 +151,12 @@ def from_open_images(paths):
 
 
 def commons_width(original_width):
-    """The largest preview size below the original. Wikimedia blocks scripts that download originals."""
+    """Return the largest size we may download from Wikimedia."""
     return max(w for w in COMMONS_WIDTHS if w < original_width)
 
 
 def from_commons(paths):
-    """path = preview width/file title on Wikimedia Commons. Slow on purpose. If Wikimedia blocks a photo for a while
-    (error 429), it is skipped and tried again after a break."""
+    """Download Wikimedia photos slowly, because Wikimedia blocks fast downloads."""
     for _ in range(10):
         blocked = []
         for path in paths:
@@ -165,12 +179,12 @@ def from_commons(paths):
     raise OSError(f"Wikimedia still blocks {len(paths)} photos; try again in an hour")
 
 
-# name in photos.csv: (function, how many downloads at once)
+# source: (function that downloads its photos, how many downloads at once with --fast)
 SOURCES = {
     "oxford": (from_tar(OXFORD), 1),
     "stanford": (from_tar(STANFORD), 1),
     "tsinghua": (from_zip(TSINGHUA), 6),
-    "kaggle_cats_ext": (from_zip(KAGGLE_CATS), 6),
+    "kaggle_cats_ext": (from_whole_zip(KAGGLE_CATS), 1),
     "hf_catbreeds": (from_zip(HF_CATS), 6),
     "imagenet_breeds": (from_imagenet, 4),
     "imagenet_dalmatian": (from_imagenet, 1),

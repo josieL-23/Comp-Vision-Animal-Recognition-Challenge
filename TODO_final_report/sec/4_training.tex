@@ -6,9 +6,10 @@ training and development sets (Section~3), so that we can compare them
 fairly. Since the CNN receives detector crops in our pipeline, we also
 train it on detector crops: we run the detector on every training and
 development image with the same low confidence threshold, keep the
-largest cat or dog detection, and label it with the image's class. If
-the detector finds no cat or dog in an image, we drop it, since such
-images never reach the CNN in our pipeline.
+largest cat for a cat breed or the largest dog for a dog breed, and
+label it with the image's class. If the detector does not find the right
+species, we keep the largest other animal, because the detector sometimes
+confuses species. Images without any detected animal are dropped.
 
 Because our dataset is small, overfitting is our main concern. 
 We therefore augment the training images with random horizontal flips, 
@@ -34,5 +35,5 @@ After each epoch, we compute the macro-F1 score on the development set,
 as it weights all 21 classes equally. If it does not improve for 5 
 epochs, we divide the learning rate by 10. If it does not improve for 
 12 epochs, we stop training and keep the best model. We then evaluate
-the candidate with the highest development macro-F1 on the validation set.
+the candidate with the highest development macro-F1 on our test set and on the validation set.
 

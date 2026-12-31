@@ -1,8 +1,5 @@
 """Class list shared by all scripts. Order = CLASSES in inference.py (fixed by the chair)."""
 
-import ast
-from pathlib import Path
-
 REJECT = -1  # no target species in the image
 
 CLASSES = [
@@ -49,7 +46,7 @@ LOOK_ALIKES = {
     "pembroke",            # Shiba Inu
 }
 
-# Can't be told apart from a target breed by eye, so they would only confuse the CNN: never used
+# Look the same as a target breed, so we never use them
 EXCLUDED = {
     "eskimo_dog",          # Siberian Husky
     "exotic_shorthair",    # Persian with short hair
@@ -57,21 +54,8 @@ EXCLUDED = {
 
 
 def label_of(breed):
-    """Breed name -> 0..19, REJECT (any other breed) or None (EXCLUDED)."""
+    """Return the label of a breed: 0-19 for our breeds, -1 for reject, None for breeds we never use."""
     breed = breed.lower()
     if breed in CLASS_TO_LABEL:
         return CLASS_TO_LABEL[breed]
     return None if breed in EXCLUDED else REJECT
-
-
-def _check_inference_order():
-    """Fail early if this list ever drifts from inference.py."""
-    source = (Path(__file__).resolve().parent.parent / "inference.py").read_text(encoding="utf-8")
-    for node in ast.parse(source).body:
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "CLASSES":
-            if ast.literal_eval(node.value) != CLASSES:
-                raise RuntimeError("dataset/classes.py CLASSES differs from inference.py")
-            return
-
-
-_check_inference_order()

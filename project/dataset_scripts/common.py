@@ -1,39 +1,60 @@
-"""Paths and helpers shared by the numbered dataset scripts (those can't be imported)."""
+"""Folders, lists and functions that several dataset scripts need."""
 
 import csv
 import sys
+import time
 from pathlib import Path
 
-import numpy as np
+import imagehash
 from PIL import Image
 
-DATASET_DIR = Path(__file__).resolve().parent  # project/dataset/
+import sources
+from classes import CLASS_TO_LABEL
+
+DATASET_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = DATASET_DIR.parent
 DATA_DIR = PROJECT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
 OI_DIR = RAW_DIR / "openimages"
-sys.path.append(str(PROJECT_DIR))  # for preprocessing.py
-
-import sources  # noqa: E402
-from classes import CLASS_TO_LABEL  # noqa: E402
+sys.path.append(str(PROJECT_DIR))  # so that the scripts can import preprocessing.py
 
 
 def tsinghua_folder(name):
-    """1043-n000001-Shiba_Dog -> shiba_inu; None if it isn't one of our breeds"""
-    breed = name.split("-", 2)[-1].lower().replace("shiba_dog", "shiba_inu")
-    return breed if breed in CLASS_TO_LABEL else None
+    """Change a Tsinghua folder name into our breed name: "1043-n000001-Shiba_Dog" -> "shiba_inu"."""
+    breed = name.split("-", 2)[-1].lower()
+    if breed == "shiba_dog":
+        breed = "shiba_inu"
+    if breed in CLASS_TO_LABEL:
+        return breed
+    return None
 
 
-# Open Images MID -> class id (same order as classes.CLASSES)
+# Open Images uses a code instead of the breed name. The number is our class number.
 BREED_MIDS = {
-    "/m/09747c": 0, "/m/0gzxy": 1, "/m/012ltm": 2, "/m/02zfy2": 3, "/m/0cb37": 4,
-    "/m/0j60j": 5, "/m/02w7c7": 6, "/m/0h5fb": 7, "/m/0j46v": 8, "/m/0g_3r": 9,
-    "/m/01dj7": 10, "/m/016wkx": 11, "/m/01llgk": 12, "/m/077hh": 13, "/m/017lg8": 14,
-    "/m/01t032": 15, "/m/0km5c": 16, "/m/071jj": 17, "/m/02rjc05": 18, "/m/01nw62": 19,
+    "/m/09747c": 0,     # Abyssinian
+    "/m/0gzxy": 1,      # Bengal
+    "/m/012ltm": 2,     # Birman
+    "/m/02zfy2": 3,     # Bombay
+    "/m/0cb37": 4,      # British_Shorthair
+    "/m/0j60j": 5,      # Maine_Coon
+    "/m/02w7c7": 6,     # Ragdoll
+    "/m/0h5fb": 7,      # Sphynx
+    "/m/0j46v": 8,      # Persian
+    "/m/0g_3r": 9,      # Siamese
+    "/m/01dj7": 10,     # Beagle
+    "/m/016wkx": 11,    # Pug
+    "/m/01llgk": 12,    # Boxer
+    "/m/077hh": 13,     # Shiba_Inu
+    "/m/017lg8": 14,    # Samoyed
+    "/m/01t032": 15,    # Golden_Retriever
+    "/m/0km5c": 16,     # German_Shepherd
+    "/m/071jj": 17,     # Siberian_Husky
+    "/m/02rjc05": 18,   # Dalmatian
+    "/m/01nw62": 19,    # Rottweiler
 }
-CAT, DOG = "/m/01yrx", "/m/0bt9lr"
+CAT, DOG = "/m/01yrx", "/m/0bt9lr"  # their codes for "cat" and "dog"
 
-# Zip files on a server: source -> (address, function: folder in the zip -> our folder name, or None to skip it)
+# Sources that are one .zip file: the address, and a function that turns their folder name into our breed name
 ZIPS = {
     "tsinghua": (sources.TSINGHUA, tsinghua_folder),
     "kaggle_cats_ext": (sources.KAGGLE_CATS, lambda n: n.replace("Bristish", "British").replace(" ", "_")),
@@ -146,41 +167,57 @@ IMAGENET_OTHER = {
     "goose": "mlnomad/imnet1k_goose",
 }
 
-OI_LOG = OI_DIR / "download_log.csv"  # which Open Images photos 02 could download
+OI_LOG = OI_DIR / "download_log.csv"  # written by 02: which photos could be downloaded
 
-# Extra cat breed sources (data/raw/<name>/images/<Breed>/<file>); 03 writes <name>/clip.csv
+# Extra sources for cat photos, saved in data/raw/<source>/images/<breed>/
 CAT_SOURCES = ["kaggle_cats_ext", "hf_catbreeds", "commons"]
-TRUSTED_SOURCES = {"commons"}  # clean labels: 04 only drops images CLIP sees as no target breed of that species
+TRUSTED_SOURCES = {"commons"}  # good labels, so step 04 is less strict with them
 
 
 def cat_source_images(name):
-    """(path, breed folder) of every image of one CAT_SOURCES dataset (mixed extensions)."""
+    """List all photos of one cat source with their breeds."""
     return [(p, p.parent.name) for p in sorted((RAW_DIR / name / "images").glob("*/*"))
             if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")]
 
 
 def openimages_rows():
-    """Rows of clip_filter.csv (03); empty if the Open Images steps were skipped."""
+    """Read what CLIP saw in the Open Images photos."""
     path = OI_DIR / "clip_filter.csv"
     if not path.exists():
         print("NOTE: Open Images not downloaded/checked yet (steps 02-03), continuing without it")
         return []
-    with open(path, encoding="utf-8") as f:
+    return read_csv(path)
+
+
+def read_csv(path):
+    """Read a CSV file."""
+    with open(path, encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
 
 
-_DCT = None
+def write_csv(path, rows, columns=None):
+    """Save a CSV file."""
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=columns or list(rows[0]), extrasaction="ignore", lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
 
 
-def phash(img):
-    """imagehash.phash equivalent: 32x32 gray, 2D DCT, 8x8 low freq > median."""
-    global _DCT
-    if _DCT is None:
-        n = 32
-        k = np.arange(n)
-        _DCT = np.cos(np.pi * (2 * k[None, :] + 1) * k[:, None] / (2 * n))
-    a = np.asarray(img.convert("L").resize((32, 32), Image.Resampling.LANCZOS), dtype=np.float64)
-    d = _DCT @ a @ _DCT.T
-    low = d[:8, :8]
-    bits = (low > np.median(low)).flatten()
-    return int("".join("1" if b else "0" for b in bits), 2)
+def rename_retry(old, new, tries=10):
+    """Rename a folder. Try again if Windows blocks it."""
+    for attempt in range(tries):
+        try:
+            return old.rename(new)
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(30)
+
+
+def image_hash(path):
+    """Turn a photo into a number with pHash. Similar photos get similar numbers."""
+    try:
+        with Image.open(path) as im:
+            return int(str(imagehash.phash(im)), 16)
+    except Exception:
+        return None

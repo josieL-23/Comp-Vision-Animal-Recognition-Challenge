@@ -1,7 +1,7 @@
-"""Loads the crops in data/pets_crops (made by the steps in dataset/ or by dataset/get_dataset.py) and feeds them to the CNN.
+"""Loads the crops in data/pets_crops (made by the steps in dataset_scripts/ or by dataset_scripts/get_dataset.py) and feeds them to the CNN.
 
     from pets_loader import make_loader
-    for images, labels in make_loader("train"):   # images: 32x3x128x128 in [-1, 1], labels: 0..20
+    for images, labels in make_loader("train"):   # images: 32x3x224x224 in [-1, 1], labels: 0..20
         ...
 
 To look at the crops as plain PIL images:  image, label = PetCrops("data/pets_crops/train")[0]
@@ -27,7 +27,7 @@ class PetCrops(Dataset):
         self.folder, self.transform = Path(folder), transform
         labels = self.folder / "labels.csv"
         if not labels.exists():
-            raise FileNotFoundError(f"{labels} not found; run the steps in dataset/ or dataset/get_dataset.py first")
+            raise FileNotFoundError(f"{labels} not found; run the steps in dataset_scripts/ or dataset_scripts/get_dataset.py first")
         with open(labels, encoding="utf-8") as f:
             self.items = [(r["filename"], int(r["label"])) for r in csv.DictReader(f)]
 

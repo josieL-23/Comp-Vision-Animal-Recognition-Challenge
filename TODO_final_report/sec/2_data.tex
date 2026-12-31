@@ -1,45 +1,65 @@
 \section{Data}\label{sec:data}
 
-\noindent\textbf{Sources:} Since no public dataset covers all 20 target breeds, we combine Oxford-IIIT Pet~\cite{parkhi2012pets},
-Stanford Dogs~\cite{khosla2011stanforddogs} and ImageNet-1k~\cite{deng2009imagenet}, which we also use for the reject class.
-The following table shows the sources and the number of images per target breed:
+\noindent\textbf{Sources:} Since no public dataset covers all 20 target breeds, we combine photos from eight sources:
+Oxford-IIIT Pet~\cite{parkhi2012pets}, Stanford Dogs~\cite{khosla2011stanforddogs}, ImageNet-1k~\cite{deng2009imagenet},
+Tsinghua Dogs~\cite{zou2020tsinghuadogs}, Open Images V7~\cite{kuznetsova2020openimages}, two collections of cat photos
+from Kaggle~\cite{kagglecats} and Hugging Face~\cite{hfcats}, and Wikimedia Commons~\cite{commons}.
+For each breed, we spread the photos as evenly as possible over the available sources.
+The following table shows the number of images per target breed in our final dataset:
 \par\smallskip
 {\footnotesize
   \setlength{\tabcolsep}{3pt}
   \setlength{\aboverulesep}{1pt}\setlength{\belowrulesep}{1.5pt}
-  \noindent\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{\dimexpr\columnwidth-1.1cm\relax}@{}}
+  \noindent\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{\dimexpr\columnwidth-2.9cm\relax}r@{}}
     \toprule
-    Source & Target breeds (images) \\
+    Source & Target breeds (images per breed) & Total \\
     \midrule
-    Oxford   & 10 cat breeds and Beagle, Pug, Boxer, Shiba Inu, Samoyed: 200 each,
-               except Bombay (184), Birman and Boxer (199 each) \\
+    Oxford       & 10 cat breeds, Beagle, Pug, Boxer, Shiba Inu, Samoyed (112--188) & 2{,}277 \\
     \midrule
-    Stanford & Beagle (195), Pug (200), Boxer (151), Samoyed (218), Golden Retriever (150),
-               Siberian Husky (190), German Shepherd and Rottweiler (152 each) \\
+    ImageNet     & Persian, Siamese and all dog breeds except Shiba Inu (114--464), British Shorthair (1) & 2{,}134 \\
     \midrule
-    ImageNet & Persian, Siamese and Dalmatian (1{,}350 each), Beagle (1{,}155), Pug (1{,}150),
-               Boxer (1{,}199), Samoyed (1{,}132), Golden Retriever (1{,}200), Siberian Husky (1{,}158),
-               German Shepherd and Rottweiler (1{,}197 each) \\
+    Kaggle       & 10 cat breeds (124--198) & 1{,}751 \\
+    \midrule
+    Hugging Face & all cat breeds except Birman (120--206) & 1{,}541 \\
+    \midrule
+    Open Images  & all 20 breeds (5--156) & 1{,}421 \\
+    \midrule
+    Tsinghua     & all dog breeds except Dalmatian (59--338) & 1{,}192 \\
+    \midrule
+    Stanford     & all dog breeds except Shiba Inu and Dalmatian (114--168) & 1{,}074 \\
+    \midrule
+    Commons      & Birman (146) & 146 \\
+    \midrule
+    Total        & & 11{,}536 \\
     \bottomrule
   \end{tabular}
 \par}
 \vspace{\baselineskip}
-\noindent We remove all duplicate images, and drop images completely if their copies are labelled differently or if they already appear in the validation set.
-After removing duplicates, we get 17{,}828 target images.
-If we need more images for our dataset, we add them from Tsinghua Dogs~\cite{zou2020tsinghuadogs} and Open Images V7~\cite{kuznetsova2020openimages}.
 
 \noindent\textbf{Labels:} The images come labelled with their breed names, which we translate to 0--19 for the target breeds and 20 for the reject class.
+The labels of the web photos (Kaggle, Hugging Face and Open Images) are less reliable, so we check them with CLIP~\cite{clip} and drop images where it disagrees.
+After building the dataset, we also compare all labels with CLIP and check the 162 most suspicious images by hand: 61 labels were right, we corrected 53 and removed 48 images.
 
-\noindent\textbf{Reject class:} The reject class contains images that do not show one of our 20 breeds.
-We fill it with all non-target cat and dog breeds, and with other animals and objects.
+\noindent\textbf{Duplicates:} We remove duplicates in two steps.
+First, we compare the full photos with a perceptual hash (pHash), which finds simple copies.
+Second, we compare the cropped animals, also mirrored, with the pretrained model DINOv2~\cite{dinov2}, which also finds copies with a watermark or another crop, and photo series of the same animal.
+From a cosine similarity of 0.90, we keep only one of two images, or none if their labels differ.
+The second step removes 352 images, including one that is a near-copy of an image in the provided validation set.
+We split the images into training, development and test set only after removing the duplicates.
+CLIP and DINOv2 are only used to clean the data, not to train our networks or to classify.
+
+\noindent\textbf{Reject class:} The reject class contains 3{,}024 images that do not show one of our 20 breeds.
+About three quarters show non-target cat and dog breeds, the rest other animals and objects.
 These teach the model to reject other breeds and false detections.
 
-\noindent\textbf{Development set:} We keep 15\% of the images of every class to evaluate our models during training.
+\noindent\textbf{Training set:} We train on 12{,}060 images (83\%).
+We use up to 500 images per breed. After cleaning, each breed has 452 to 495 training images, except Birman with 395.
+We do not oversample; instead, we apply random data augmentation to all training images.
+The reject class makes up 21\% of the training set.
 
-\noindent\textbf{Training set:} We build the training set from the remaining 85\%.
-Since our target breeds have different numbers of images, we use 500 images per breed: breeds with more are cut down and breeds with fewer are oversampled, which we counter with data augmentation.
-The reject class makes up 20\% of the training set, most of which come from non-target cat and dog breeds.
-We will increase or reduce this share depending on our evaluation.
+\noindent\textbf{Development set:} We use 1{,}250 images (9\%), 50 per breed and 250 rejects, to evaluate our models during training and to select the best one.
 
-\noindent\textbf{Validation set:} We use the provided validation set for the final evaluation of our system.
+\noindent\textbf{Test set:} We keep another 1{,}250 images (9\%), 50 per breed and 250 rejects, which we use only once, to evaluate the selected model.
+
+\noindent\textbf{Validation set:} We use the provided validation set for the final evaluation of our whole system.
 It has 143 images, 40 of which belong to the reject class, and only 4 to 7 images per breed.
