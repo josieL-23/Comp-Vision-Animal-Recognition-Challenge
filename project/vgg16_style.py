@@ -11,39 +11,55 @@ class VGG16Style(nn.Module):
     def __init__(self, num_classes: int = 21):
         super().__init__()
 
-        # group 1: 32 filters
+        # layer 1
         self.conv1 = nn.Conv2d(in_channels=3, out_channels=32, kernel_size=3, stride=1, padding=1)
         self.bn1 = nn.BatchNorm2d(32)
+
+        # layer 2
         self.conv2 = nn.Conv2d(in_channels=32, out_channels=32, kernel_size=3, stride=1, padding=1)
         self.bn2 = nn.BatchNorm2d(32)
 
-        # group 2: 64 filters
+        # layer 3
         self.conv3 = nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3, stride=1, padding=1)
         self.bn3 = nn.BatchNorm2d(64)
+
+        # layer 4
         self.conv4 = nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, stride=1, padding=1)
         self.bn4 = nn.BatchNorm2d(64)
 
-        # group 3: 128 filters
+        # layer 5
         self.conv5 = nn.Conv2d(in_channels=64, out_channels=128, kernel_size=3, stride=1, padding=1)
         self.bn5 = nn.BatchNorm2d(128)
+
+        # layer 6
         self.conv6 = nn.Conv2d(in_channels=128, out_channels=128, kernel_size=3, stride=1, padding=1)
         self.bn6 = nn.BatchNorm2d(128)
+
+        # layer 7
         self.conv7 = nn.Conv2d(in_channels=128, out_channels=128, kernel_size=3, stride=1, padding=1)
         self.bn7 = nn.BatchNorm2d(128)
 
-        # group 4: 256 filters
+        # layer 8
         self.conv8 = nn.Conv2d(in_channels=128, out_channels=256, kernel_size=3, stride=1, padding=1)
         self.bn8 = nn.BatchNorm2d(256)
+
+        # layer 9
         self.conv9 = nn.Conv2d(in_channels=256, out_channels=256, kernel_size=3, stride=1, padding=1)
         self.bn9 = nn.BatchNorm2d(256)
+
+        # layer 10
         self.conv10 = nn.Conv2d(in_channels=256, out_channels=256, kernel_size=3, stride=1, padding=1)
         self.bn10 = nn.BatchNorm2d(256)
 
-        # group 5: 256 filters
+        # layer 11
         self.conv11 = nn.Conv2d(in_channels=256, out_channels=256, kernel_size=3, stride=1, padding=1)
         self.bn11 = nn.BatchNorm2d(256)
+
+        # layer 12
         self.conv12 = nn.Conv2d(in_channels=256, out_channels=256, kernel_size=3, stride=1, padding=1)
         self.bn12 = nn.BatchNorm2d(256)
+
+        # layer 13
         self.conv13 = nn.Conv2d(in_channels=256, out_channels=256, kernel_size=3, stride=1, padding=1)
         self.bn13 = nn.BatchNorm2d(256)
 
@@ -53,21 +69,21 @@ class VGG16Style(nn.Module):
         self.fc = nn.Linear(256, num_classes)       # computes one score per class
 
     def forward(self, x):
-        # group 1
+
         x = self.relu(self.bn1(self.conv1(x)))
         x = self.maxpool(self.relu(self.bn2(self.conv2(x))))
-        # group 2
+       
         x = self.relu(self.bn3(self.conv3(x)))
         x = self.maxpool(self.relu(self.bn4(self.conv4(x))))
-        # group 3
+        
         x = self.relu(self.bn5(self.conv5(x)))
         x = self.relu(self.bn6(self.conv6(x)))
         x = self.maxpool(self.relu(self.bn7(self.conv7(x))))
-        # group 4
+       
         x = self.relu(self.bn8(self.conv8(x)))
         x = self.relu(self.bn9(self.conv9(x)))
         x = self.maxpool(self.relu(self.bn10(self.conv10(x))))
-        # group 5
+        
         x = self.relu(self.bn11(self.conv11(x)))
         x = self.relu(self.bn12(self.conv12(x)))
         x = self.maxpool(self.relu(self.bn13(self.conv13(x))))
