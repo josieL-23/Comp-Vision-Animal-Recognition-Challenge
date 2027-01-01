@@ -1,10 +1,19 @@
 """Predict the breed of an animal with our trained CNN."""
 
+from pathlib import Path
+
 import torch
 
-from inference import MODELS, PROJECT_DIR, REJECT, REJECT_CLASS
 from preprocessing import eval_transform
+from resnet18_style import ResNet18Style
+from vgg11_style import VGG11Style
+from vgg16_style import VGG16Style
 from xai import predict
+
+MODELS = {"vgg11": VGG11Style, "vgg16": VGG16Style, "resnet18": ResNet18Style}
+PROJECT_DIR = Path(__file__).resolve().parent
+REJECT_CLASS = 20  # reject inside the cnn
+REJECT = -1  # reject in our final answer
 
 
 def load_cnn(name):

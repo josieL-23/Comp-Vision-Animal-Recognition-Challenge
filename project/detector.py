@@ -1,8 +1,12 @@
 """Find the animals in a photo with YOLO."""
 
+from pathlib import Path
+
 from ultralytics import YOLO
 
-from inference import COCO_CAT, COCO_DOG, DETECTOR_THRESHOLD, DETECTOR_WEIGHTS
+DETECTOR_WEIGHTS = Path(__file__).resolve().parent / "yolo26m.pt"
+DETECTOR_THRESHOLD = 0.1
+COCO_CAT, COCO_DOG = 15, 16  # coco class ids
 
 
 def calculate_area(box):
