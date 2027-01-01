@@ -1,25 +1,23 @@
 """Run our whole pipeline on a folder of photos: YOLO finds the animals, our CNN predicts the breed,
 the heatmaps explain why. At the end, we see the accuracy.
 
-<<<<<<< HEAD
-    Windows:    .venv\\Scripts\\python project\\pipeline.py
-    Mac/Linux:  .venv/bin/python project/pipeline.py
-=======
     Mac and Linux:  .venv/bin/python project/pipeline.py
     Windows:        .venv\\Scripts\\python project\\pipeline.py
->>>>>>> efa786ad164243f4f417261af90b7f1bf0bd6692
 
 The training is not part of this file: run train.py first, it saves the trained CNN in project/runs/.
 """
+
+from pathlib import Path
 
 import pandas as pd
 from PIL import Image
 
 from classifier import classify, load_cnn
 from detector import find_animals
-from inference import CLASSES, PROJECT_DIR, REJECT
+from inference import CLASSES, REJECT
 from xai import explain
 
+PROJECT_DIR = Path(__file__).resolve().parent  # our project folder, works on every computer
 FINAL_VALIDATION = PROJECT_DIR / "data" / "final_validation"  # the photos from the instructors
 TEST_SET = PROJECT_DIR / "data" / "pets_crops" / "test"  # our own test set,
 
