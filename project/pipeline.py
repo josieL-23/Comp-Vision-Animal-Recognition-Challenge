@@ -1,7 +1,8 @@
 """Run our whole pipeline on a folder of photos: YOLO finds the animals, our CNN predicts the breed,
 the heatmaps explain why. At the end, we see the accuracy.
 
-    .venv/bin/python project/pipeline.py
+    Windows:    .venv\\Scripts\\python project\\pipeline.py
+    Mac/Linux:  .venv/bin/python project/pipeline.py
 
 The training is not part of this file: run train.py first, it saves the trained CNN in project/runs/.
 """
