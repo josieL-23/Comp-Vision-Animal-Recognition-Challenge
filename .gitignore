@@ -14,3 +14,4 @@ __pycache__/
 *.out
 *.synctex.gz
 report/main.pdf
+.DS_Store
