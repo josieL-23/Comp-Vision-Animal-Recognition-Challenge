@@ -8,7 +8,6 @@ from preprocessing import eval_transform
 from resnet18_style import ResNet18Style
 from vgg11_style import VGG11Style
 from vgg16_style import VGG16Style
-from xai import predict
 
 MODELS = {"vgg11": VGG11Style, "vgg16": VGG16Style, "resnet18": ResNet18Style}
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -25,6 +24,13 @@ def load_cnn(name):
     else:
         print(f"NOTE: {weights.name} not found. CNN is not trained")
     return cnn
+
+
+def predict(model,image):
+        model.eval() # using the fixed paparemeter while training 
+        with torch.no_grad():
+                prediction = model(image)
+        return  prediction.argmax(dim=1).item() 
 
 
 def classify(cnn, animals, areas):

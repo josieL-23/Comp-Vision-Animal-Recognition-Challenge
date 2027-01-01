@@ -3,13 +3,8 @@ import torch
 from captum.attr import Occlusion
 from pytorch_grad_cam import GradCAM
 from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
+from classifier import predict
 from preprocessing import eval_transform, square_crop
-
-def predict(model,image):
-        model.eval() # using the fixed paparemeter while training 
-        with torch.no_grad():
-                prediction = model(image)
-        return  prediction.argmax(dim=1).item() 
 
 def grad_cam (model,image,last_layer,class_idx):  # needs class index and last layer of teh cnn  to evaluate the decision
         model.eval() # uses fixed values it learned during training 
