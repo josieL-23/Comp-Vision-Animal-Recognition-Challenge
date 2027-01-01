@@ -53,6 +53,17 @@ def set_seed(seed):
     torch.manual_seed(seed)
 
 
+def pick_device():
+    """The fastest device available: NVIDIA GPU, then Mac GPU, then Intel GPU, then CPU."""
+    if torch.cuda.is_available():
+        return "cuda"  # NVIDIA GPU
+    if torch.backends.mps.is_available():
+        return "mps"   # Mac GPU (Apple's Metal)
+    if hasattr(torch, "xpu") and torch.xpu.is_available():
+        return "xpu"   # Intel GPU
+    return "cpu"
+
+
 def train_one_epoch(model, loader, loss_function, optimizer, device):
     """Show the model every training image once. Returns the average loss."""
     model.train()  # batch norm uses the statistics of the current batch
@@ -161,7 +172,7 @@ def main():
     args = parser.parse_args()
 
     set_seed(SEED)
-    device = "cuda" if torch.cuda.is_available() else "cpu"  # cuda = NVIDIA GPU
+    device = pick_device()
     model = MODELS[args.model]().to(device)
     parameters = sum(p.numel() for p in model.parameters())
     print(f"{args.model}: {parameters:,} parameters, training on {device}")
