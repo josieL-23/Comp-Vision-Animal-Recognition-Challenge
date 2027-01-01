@@ -66,13 +66,14 @@ Mac and Linux:
 |---|---|---|
 | 1 | `01_download_data.py` | Downloads all photos of our breeds, look-alike breeds and other animals: Oxford-IIIT Pet, Stanford Dogs, Tsinghua Dogs, ImageNet, two collections of web cat photos (Kaggle, Hugging Face) and Birmans from Wikimedia Commons. |
 | 2 | `02_open_images.py` | Downloads the Open Images photos of our breeds. |
-| 3 | `03_clip_filter.py --hf Abyssinian Bengal Bombay British_Shorthair Maine_Coon Ragdoll Sphynx Persian Siamese Munchkin Scottish_Fold Siberian Turkish_Angora --hf-limit 400` | Checks the breed labels of the web cat photos and Open Images with CLIP. Oxford, Stanford, Tsinghua and most of ImageNet are not checked. |
+| 3 | `03_clip_filter.py` | Checks the breed labels of the web cat photos and Open Images with CLIP. Oxford, Stanford, Tsinghua and most of ImageNet are not checked. |
 | 4 | `04_build_dataset.py` | Removes wrong labels, duplicates and copies of validation photos. Picks up to 680 photos per breed, spread evenly over the sources, and 3,600 rejects: `project/data/pets/`. |
 | 5 | `05_crop_animals.py` | Finds the animal with YOLO26m and saves the crop: the largest cat for a cat breed, the largest dog for a dog breed, or if there is none, the largest other animal (YOLO calls some Samoyeds "bear"). Photos without an animal are dropped. Stops at 600 crops per breed and 3,000 rejects. `inference.py` must use the same YOLO model and confidence. |
 | 6 | `06_write_image_list.py` | Writes `images.csv`. |
 | 7 | `07_clean_and_split.py` | Removes near-copies that pHash in step 4 misses (other crop, watermark, mirrored, photo series) from all photos, then splits the photos into train/dev/test. |
 
-Nothing is overwritten: rename `project/data/pets/` and `project/data/pets_crops/` first.
+Nothing is overwritten: rename `project/data/pets/`, `project/data/pets_crops/` and
+`project/dataset_scripts/images.csv` first. That `images.csv` has our corrected labels, so keep it.
 
 The result is `project/data/pets_crops/`:
 

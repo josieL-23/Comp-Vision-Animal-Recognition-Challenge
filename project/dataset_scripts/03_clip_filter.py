@@ -1,12 +1,12 @@
 """Check breed labels with CLIP.
 
-    .venv\\Scripts\\python project\\dataset_scripts\\03_clip_filter.py [--hf BREED ... --hf-limit N]
+    .venv\\Scripts\\python project\\dataset_scripts\\03_clip_filter.py
 
 CLIP compares a photo with texts like "a photo of a Beagle." and picks the text that fits best. Step 04 then drops
 photos where this guess does not fit the label. The guesses are saved as CSV files in data/raw/.
+Sources that are already checked are skipped when you run it again.
 """
 
-import argparse
 import random
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +19,11 @@ from common import CAT_SOURCES, OI_DIR as OI, OI_LOG, RAW_DIR, cat_source_images
 from classes import CLASSES, label_of
 
 SIAMESE_CSV = RAW_DIR / "imagenet_breeds" / "clip_siamese.csv"
+
+# The cat breeds we use from Hugging Face (HF), and how many photos of each breed we check
+HF_CAT_BREEDS = ["Abyssinian", "Bengal", "Bombay", "British_Shorthair", "Maine_Coon", "Ragdoll", "Sphynx",
+                 "Persian", "Siamese", "Munchkin", "Scottish_Fold", "Siberian", "Turkish_Angora"]
+HF_LIMIT = 400
 
 # Extra "wrong answers", so CLIP can say "this is not one of our breeds"
 OTHER = ["tabby cat", "orange tabby cat", "calico cat", "black and white cat", "grey cat", "long-haired cat",
@@ -55,17 +60,11 @@ def check_siamese(guess, names):
     print(f"ImageNet Siamese: {wrong} of {len(results)} look like Birman/Ragdoll")
 
 
-def check_cat_source(source, guess, names, hf_breeds, hf_limit):
+def check_cat_source(source, guess, names):
     """Save what CLIP sees in the photos of one cat source."""
-    out = RAW_DIR / source / "clip.csv"
-    results = read_csv(out) if out.exists() else []
-    done = {row["path"] for row in results}
-    paths = photos_to_check(source, hf_breeds, done, hf_limit)
-    if not paths:
-        return
-    for path, g in zip(paths, guess(paths)):
-        results.append({"path": short_path(path), "clip_guess": names[g]})
-    write_csv(out, results)
+    paths = photos_to_check(source)
+    results = [{"path": short_path(path), "clip_guess": names[g]} for path, g in zip(paths, guess(paths))]
+    write_csv(RAW_DIR / source / "clip.csv", results)
     print(f"{source}: {len(paths)} images checked")
 
 
@@ -74,21 +73,21 @@ def short_path(path):
     return f"{path.parent.name}/{path.name}"
 
 
-def photos_to_check(source, hf_breeds, done, hf_limit=None):
-    """List the photos of a cat source that CLIP has not checked yet."""
+def photos_to_check(source):
+    """List the photos of a cat source that CLIP should check."""
     by_breed = defaultdict(list)
     for path, breed in cat_source_images(source):
         excluded = label_of(breed) is None
-        not_wanted = source == "hf_catbreeds" and "all" not in hf_breeds and breed.lower() not in hf_breeds
-        if excluded or not_wanted or short_path(path) in done:
+        not_wanted = source == "hf_catbreeds" and breed not in HF_CAT_BREEDS
+        if excluded or not_wanted:
             continue
         by_breed[breed].append(path)
 
     rng = random.Random(0)
     chosen = []
     for photos in by_breed.values():
-        if source == "hf_catbreeds" and hf_limit is not None:
-            photos = rng.sample(photos, min(hf_limit, len(photos)))
+        if source == "hf_catbreeds":
+            photos = rng.sample(photos, min(HF_LIMIT, len(photos)))
         chosen += photos
     return chosen
 
@@ -130,7 +129,7 @@ def load_clip(names):
     return guess
 
 
-def main(hf_breeds=(), hf_limit=None):
+def main():
     """Check all sources with unreliable labels."""
     names = [c.replace("_", " ") for c in CLASSES] + OTHER  # our breeds come first, so index = class id
     guess = load_clip(names)
@@ -139,13 +138,9 @@ def main(hf_breeds=(), hf_limit=None):
     if not SIAMESE_CSV.exists():
         check_siamese(guess, names)
     for source in CAT_SOURCES:
-        check_cat_source(source, guess, names, hf_breeds, hf_limit)
+        if not (RAW_DIR / source / "clip.csv").exists():
+            check_cat_source(source, guess, names)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--hf", nargs="+", default=[], metavar="BREED",
-                        help="also check hf_catbreeds for these breeds or: all")
-    parser.add_argument("--hf-limit", type=int, metavar="N", help="check only N random hf_catbreeds photos per breed")
-    args = parser.parse_args()
-    main([b.lower() for b in args.hf], args.hf_limit)
+    main()

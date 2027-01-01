@@ -71,6 +71,9 @@ def credits():
 
 def main():
     """Write images.csv, the list of all our photos."""
+    image_list = DATASET_DIR / "images.csv"
+    if image_list.exists():
+        raise SystemExit(f"{image_list} already exists; rename it first (nothing gets overwritten)")
     path_of, credit = download_paths(), credits()
     photos = read_csv(DATA_DIR / "pets_crops" / "crops.csv")
     for photo in photos:
@@ -78,8 +81,8 @@ def main():
         path = PurePosixPath(photo["original_path"]).relative_to(f"raw/{source}")
         photo["path"] = path_of[source](path)
         photo["credit"] = credit.get((source, path.stem), "")
-    write_csv(DATASET_DIR / "images.csv", photos, COLUMNS)
-    print(f"{len(photos)} photos written to {DATASET_DIR / 'images.csv'}")
+    write_csv(image_list, photos, COLUMNS)
+    print(f"{len(photos)} photos written to {image_list}")
 
 
 if __name__ == "__main__":
