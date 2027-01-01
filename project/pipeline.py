@@ -15,6 +15,7 @@ from inference import CLASSES, PROJECT_DIR, REJECT
 from xai import explain
 
 FINAL_VALIDATION = PROJECT_DIR / "data" / "final_validation"  # the photos from the instructors
+TEST_SET = PROJECT_DIR / "data" / "pets_crops" / "test"  # our own test set, only use it at the very end
 
 
 def breed_name(label):
