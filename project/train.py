@@ -8,7 +8,7 @@ First check that the model can learn at all (it must memorize 50 images):
 Then train it for real:
     Windows:    .venv\\Scripts\\python project\\train.py --model vgg16
     Mac/Linux:  .venv/bin/python project/train.py --model vgg16
-    
+
 Output in project/runs/:
     <model>_best.pt   the weights of the epoch with the best macro-F1 
                       on the development set
@@ -121,6 +121,16 @@ def overfit(name, model, loss_function, device):
     print(f"PROBLEM: {name} could not memorize 50 images, look for a bug before the real training")
 
 
+def report_epoch(log_path, epoch, train_loss, dev_loss, dev_accuracy, dev_f1, lr, seconds, improved):
+    """Show the results of one epoch in the terminal and add them to the CSV log."""
+    print(f"epoch {epoch:3d}  train loss {train_loss:.3f}  dev loss {dev_loss:.3f}  "
+          f"dev accuracy {dev_accuracy:.3f}  dev macro-F1 {dev_f1:.3f}  lr {lr:g}  {seconds:.0f} s"
+          + ("  <- best so far" if improved else ""), flush=True)
+    with open(log_path, "a", newline="", encoding="utf-8") as f:
+        csv.writer(f).writerow([epoch, f"{train_loss:.4f}", f"{dev_loss:.4f}", f"{dev_accuracy:.4f}",
+                                f"{dev_f1:.4f}", f"{lr:g}", f"{seconds:.0f}"])
+
+
 def train(name, model, loss_function, device, max_epochs, workers):
     """The real training. Keeps the weights of the best epoch."""
     train_loader = make_loader("train", BATCH_SIZE, workers)
@@ -151,12 +161,7 @@ def train(name, model, loss_function, device, max_epochs, workers):
             best_f1, best_epoch = dev_f1, epoch
             torch.save(model.state_dict(), weights_path)
 
-        print(f"epoch {epoch:3d}  train loss {train_loss:.3f}  dev loss {dev_loss:.3f}  "
-              f"dev accuracy {dev_accuracy:.3f}  dev macro-F1 {dev_f1:.3f}  lr {lr:g}  {seconds:.0f} s"
-              + ("  <- best so far" if improved else ""), flush=True)
-        with open(log_path, "a", newline="", encoding="utf-8") as f:
-            csv.writer(f).writerow([epoch, f"{train_loss:.4f}", f"{dev_loss:.4f}", f"{dev_accuracy:.4f}",
-                                    f"{dev_f1:.4f}", f"{lr:g}", f"{seconds:.0f}"])
+        report_epoch(log_path, epoch, train_loss, dev_loss, dev_accuracy, dev_f1, lr, seconds, improved)
 
         scheduler.step(dev_f1)
         if epoch - best_epoch >= STOP_PATIENCE:
