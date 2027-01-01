@@ -34,6 +34,7 @@ from ultralytics import YOLO
 from preprocessing import eval_transform
 from vgg11_style import VGG11Style
 from vgg16_style import VGG16Style
+from resnet18_style import ResNet18Style
 
 REJECT = -1
 
@@ -69,7 +70,7 @@ REJECT_CLASS = 20
 
 PROJECT_DIR = Path(__file__).resolve().parent
 DETECTOR_WEIGHTS = PROJECT_DIR / "yolo26m.pt"  
-MODELS = {"vgg11": VGG11Style, "vgg16": VGG16Style}
+MODELS = {"vgg11": VGG11Style, "vgg16": VGG16Style, "resnet18": ResNet18Style}
 MODEL = "vgg16"  # the model to use: "vgg11" or "vgg16"
 CNN_WEIGHTS = PROJECT_DIR / "runs" / f"{MODEL}_best.pt"  # made by train.py
 
