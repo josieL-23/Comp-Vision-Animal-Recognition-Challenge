@@ -14,10 +14,7 @@ from detector import find_animals
 from inference import CLASSES, PROJECT_DIR, REJECT
 from xai import explain, last_conv_layer
 
-PHOTOS = PROJECT_DIR / "data" / "final_validation"  # folder with the photos and their labels.csv
-NUMBER_OF_PHOTOS = None  # how many photos to use, None = all
-NUMBER_OF_HEATMAPS = 3  # for how many animals to show the heatmaps, 0 = none
-MODEL = "vgg16"  # the CNN you want to use: "vgg11", "vgg16" or "resnet18"
+FINAL_VALIDATION = PROJECT_DIR / "data" / "final_validation"  # the photos from the instructors
 
 
 def breed_name(label):
@@ -27,17 +24,23 @@ def breed_name(label):
     return CLASSES[label]
 
 
-def main():
-    """Run the whole pipeline."""
-    table = pd.read_csv(PHOTOS / "labels.csv")[:NUMBER_OF_PHOTOS]
-    cnn = load_cnn(MODEL)
+def run_pipeline(model, photos=FINAL_VALIDATION, number_of_photos=None, number_of_heatmaps=3):
+    """Run the whole pipeline on a folder of photos.
+
+    model: the CNN to use, "vgg11", "vgg16" or "resnet18"
+    photos: folder with the photos and their labels.csv, default: the photos from the instructors
+    number_of_photos: how many photos to use, None = all
+    number_of_heatmaps: for how many animals to show the heatmaps, 0 = none
+    """
+    table = pd.read_csv(photos / "labels.csv")[:number_of_photos]
+    cnn = load_cnn(model)
     correct = 0
     heatmaps = 0
 
     for i in range(len(table)):
         filename = table["filename"][i]
         true_label = table["label"][i]  # the correct answer
-        photo = Image.open(PHOTOS / filename).convert("RGB")
+        photo = Image.open(photos / filename).convert("RGB")
 
         # 1. YOLO finds the animals
         animals, areas = find_animals(photo)
@@ -49,7 +52,7 @@ def main():
             correct += 1
 
         # 3. the heatmaps show why (not for reject)
-        if label != REJECT and heatmaps < NUMBER_OF_HEATMAPS:
+        if label != REJECT and heatmaps < number_of_heatmaps:
             explain(cnn, animal, last_conv_layer(cnn), label)
             heatmaps += 1
 
@@ -59,4 +62,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_pipeline("vgg16")
