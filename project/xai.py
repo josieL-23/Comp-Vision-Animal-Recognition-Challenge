@@ -1,10 +1,7 @@
-import numpy as np
 import matplotlib.pyplot as plt
 import torch
-from PIL import Image
 from captum.attr import Occlusion
 from pytorch_grad_cam import GradCAM
-from pytorch_grad_cam.utils.image import show_cam_on_image
 from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 from preprocessing import eval_transform, square_crop
 
@@ -34,6 +31,9 @@ def occlusion(model, image, class_idx): # tells me how much teh score of teh cla
     heatmap[heatmap < 0] = 0  # neagtive values speak against the class so we set them to 0 
     heatmap =  (heatmap / (heatmap.max() + 1e-8)) # scale to 0..1, like Grad-CAM
     return heatmap.numpy()
+
+def last_conv_layer(model):  # finds the last convolutional layer of the cnn, grad_cam needs it
+    return [layer for layer in model.modules() if isinstance(layer, torch.nn.Conv2d)][-1]
 
 def show(image,cam_heatmap,occ_heatmap,class_idx): 
     height, width = cam_heatmap.shape      
