@@ -35,21 +35,21 @@ class ResNet18Style(nn.Module):
 
         ################## RESIDUAL STAGE 2: 64 Channels
         # Residual Block 1: layer 6 & layer 7
-        self.stage1_block1 = ResidualBlock(32, 64, stride=2)
+        self.stage2_block1 = ResidualBlock(32, 64, stride=2)
         # Residual Block 2: layer 8 & layer 9
-        self.stage1_block2 = ResidualBlock(64, 64, stride=1)
+        self.stage2_block2 = ResidualBlock(64, 64, stride=1)
 
         ################## RESIDUAL STAGE 3: 128 Channels
         # Residual Block 1: layer 10 & layer 11
-        self.stage1_block1 = ResidualBlock(64, 128, stride=2)
+        self.stage3_block1 = ResidualBlock(64, 128, stride=2)
         # Residual Block 2: layer 12 & layer 13
-        self.stage1_block2 = ResidualBlock(128, 128, stride=1)
+        self.stage3_block2 = ResidualBlock(128, 128, stride=1)
 
         ################## RESIDUAL STAGE 4: 256 Channels
         # Residual Block 1: layer 14 & layer 15
-        self.stage1_block1 = ResidualBlock(128, 256, stride=2)
+        self.stage4_block1 = ResidualBlock(128, 256, stride=2)
         # Residual Block 2: layer 16 & layer 17
-        self.stage1_block2 = ResidualBlock(256, 256, stride=1)
+        self.stage4_block2 = ResidualBlock(256, 256, stride=1)
 
         # layer 18: Fully Connected Output Layer with 21 Outputs
         self.glavg = nn.AdaptiveAvgPool2d(1)
@@ -63,19 +63,19 @@ class ResNet18Style(nn.Module):
 
         ################## RESIDUAL STAGE 1
         x = self.stage1_block1(x)
-        x = self.stage2_block2(x)
+        x = self.stage1_block2(x)
 
         ################## RESIDUAL STAGE 2
-        x = self.stage1_block1(x)
+        x = self.stage2_block1(x)
         x = self.stage2_block2(x)
 
         ################## RESIDUAL STAGE 3
-        x = self.stage1_block1(x)
-        x = self.stage2_block2(x)
+        x = self.stage3_block1(x)
+        x = self.stage3_block2(x)
 
         ################## RESIDUAL STAGE 4
-        x = self.stage1_block1(x)
-        x = self.stage2_block2(x)
+        x = self.stage4_block1(x)
+        x = self.stage4_block2(x)
 
         # CLASSIFICATION
         x = self.glavg(x)
@@ -99,7 +99,7 @@ class ResidualBlock(nn.Module):
         )
         self.bn1 = nn.BatchNorm2d(output)
         # Convolutional layer 2
-        self.conv2 == nn.Conv2d(
+        self.conv2 = nn.Conv2d(
             output, 
             output, 
             kernel_size=3, 
