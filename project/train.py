@@ -2,11 +2,13 @@
 All candidates use the same settings, so the comparison is fair.
 
 First check that the model can learn at all (it must memorize 50 images):
-    .venv\\Scripts\\python project\\train.py --model vgg16 --overfit
+    Windows:    .venv\\Scripts\\python project\\train.py --model vgg16 --overfit
+    Mac/Linux:  .venv/bin/python project/train.py --model vgg16 --overfit
 
 Then train it for real:
-    .venv\\Scripts\\python project\\train.py --model vgg16
-
+    Windows:    .venv\\Scripts\\python project\\train.py --model vgg16
+    Mac/Linux:  .venv/bin/python project/train.py --model vgg16
+    
 Output in project/runs/:
     <model>_best.pt   the weights of the epoch with the best macro-F1 
                       on the development set
