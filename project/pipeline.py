@@ -1,7 +1,8 @@
 """Run our whole pipeline on a folder of photos: YOLO finds the animals, our CNN predicts the breed,
 the heatmaps explain why. At the end, we see the accuracy.
 
-    .venv/bin/python project/pipeline.py
+    Mac and Linux:  .venv/bin/python project/pipeline.py
+    Windows:        .venv\\Scripts\\python project\\pipeline.py
 
 The training is not part of this file: run train.py first, it saves the trained CNN in project/runs/.
 """
@@ -15,7 +16,7 @@ from inference import CLASSES, PROJECT_DIR, REJECT
 from xai import explain
 
 FINAL_VALIDATION = PROJECT_DIR / "data" / "final_validation"  # the photos from the instructors
-TEST_SET = PROJECT_DIR / "data" / "pets_crops" / "test"  # our own test set, only use it at the very end
+TEST_SET = PROJECT_DIR / "data" / "pets_crops" / "test"  # our own test set,
 
 
 def breed_name(label):
