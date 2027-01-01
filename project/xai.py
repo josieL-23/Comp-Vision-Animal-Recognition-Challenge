@@ -50,12 +50,12 @@ def show(image,cam_heatmap,occ_heatmap,class_idx):
     fig.colorbar(occ_heatmap_plot, ax=axes)  # one colour bar for all pictures, so they stay the same size
     plt.show()
 
-def explain(model, image, last_layer, class_idx=None):   # call this function from any other file to explain results 
+def explain(model, image, class_idx=None):   # call this function from any other file to explain results 
       image = square_crop(image)  # same grey bars as the cnn sees, so the heatmap fits the image
       batch = eval_transform(image).unsqueeze(0)  # the cnn expects a batch, here with one image
       if class_idx is None:   # use teh predicted label if no class index is passed to the function
           class_idx = predict(model, batch)
-      cam_heatmap = grad_cam(model, batch, last_layer, class_idx)
+      cam_heatmap = grad_cam(model, batch, last_conv_layer(model), class_idx)
       occ_heatmap = occlusion(model,batch,class_idx)
       show(image,cam_heatmap,occ_heatmap, class_idx)
       return cam_heatmap,occ_heatmap

@@ -12,7 +12,7 @@ from PIL import Image
 from classifier import classify, load_cnn
 from detector import find_animals
 from inference import CLASSES, PROJECT_DIR, REJECT
-from xai import explain, last_conv_layer
+from xai import explain
 
 FINAL_VALIDATION = PROJECT_DIR / "data" / "final_validation"  # the photos from the instructors
 
@@ -53,7 +53,7 @@ def run_pipeline(model, photos=FINAL_VALIDATION, number_of_photos=None, number_o
 
         # 3. the heatmaps show why (not for reject)
         if label != REJECT and heatmaps < number_of_heatmaps:
-            explain(cnn, animal, last_conv_layer(cnn), label)
+            explain(cnn, animal, label)
             heatmaps += 1
 
     # 4. the final result
