@@ -71,7 +71,7 @@ REJECT_CLASS = 20
 PROJECT_DIR = Path(__file__).resolve().parent
 DETECTOR_WEIGHTS = PROJECT_DIR / "yolo26m.pt"  
 MODELS = {"vgg11": VGG11Style, "vgg16": VGG16Style, "resnet18": ResNet18Style}
-MODEL = "vgg16"  # the model to use: "vgg11" or "vgg16"
+MODEL = "vgg16"  # the model to use: "vgg11" or "vgg16" or "resnet18"
 CNN_WEIGHTS = PROJECT_DIR / "runs" / f"{MODEL}_best.pt"  # made by train.py
 
 class Model(nn.Module):     
