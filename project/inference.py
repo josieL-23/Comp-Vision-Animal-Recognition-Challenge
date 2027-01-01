@@ -22,6 +22,7 @@ import argparse
 import random
 from pathlib import Path
 
+
 import pandas as pd
 import torch
 import torch.nn as nn
@@ -32,6 +33,8 @@ from ultralytics import YOLO
 
 from preprocessing import eval_transform
 from vgg11_style import VGG11Style
+from vgg16_style import VGG16Style
+from resnet18_style import ResNet18Style
 
 REJECT = -1
 
@@ -67,8 +70,9 @@ REJECT_CLASS = 20
 
 PROJECT_DIR = Path(__file__).resolve().parent
 DETECTOR_WEIGHTS = PROJECT_DIR / "yolo26m.pt"  
-CNN_WEIGHTS = PROJECT_DIR / "runs" / "vgg11_best.pt"  # made by train.py
-
+MODELS = {"vgg11": VGG11Style, "vgg16": VGG16Style, "resnet18": ResNet18Style}
+MODEL = "vgg16"  # the model to use: "vgg11" or "vgg16" or "resnet18"
+CNN_WEIGHTS = PROJECT_DIR / "runs" / f"{MODEL}_best.pt"  # made by train.py
 
 class Model(nn.Module):     
   
@@ -76,7 +80,7 @@ class Model(nn.Module):
         super().__init__()
        
         self.detect = YOLO(DETECTOR_WEIGHTS).predict
-        self.cnn = VGG11Style()
+        self.cnn = MODELS[MODEL]()
         self.cnn.load_state_dict(torch.load(CNN_WEIGHTS, map_location="cpu"))
         self.cnn.eval()
 
