@@ -1,6 +1,8 @@
 project/data/*
-!project/data/validation/
+!project/data/final_validation/
 .venv/
+kaggle.json
+*.pt
 __pycache__/
 *.aux
 *.bbl
@@ -12,3 +14,4 @@ __pycache__/
 *.out
 *.synctex.gz
 report/main.pdf
+.DS_Store
