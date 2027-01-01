@@ -29,12 +29,9 @@ import torch.nn as nn
 from PIL import Image
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from tqdm import tqdm
-from ultralytics import YOLO
 
-from preprocessing import eval_transform
-from vgg11_style import VGG11Style
-from vgg16_style import VGG16Style
-from resnet18_style import ResNet18Style
+from classifier import classify, load_cnn
+from detector import find_animals
 
 REJECT = -1
 
@@ -64,65 +61,23 @@ CLASSES = [
 ]
 
 NUM_CLASSES = len(CLASSES)
-COCO_CAT, COCO_DOG = 15, 16  # coco class ids
-DETECTOR_THRESHOLD = 0.1
-REJECT_CLASS = 20 
+MODEL = "vgg11"  # our final model: "vgg11", "vgg16" or "resnet18"
 
-PROJECT_DIR = Path(__file__).resolve().parent
-DETECTOR_WEIGHTS = PROJECT_DIR / "yolo26m.pt"  
-MODELS = {"vgg11": VGG11Style, "vgg16": VGG16Style, "resnet18": ResNet18Style}
-MODEL = "vgg16"  # the model to use: "vgg11" or "vgg16" or "resnet18"
-CNN_WEIGHTS = PROJECT_DIR / "runs" / f"{MODEL}_best.pt"  # made by train.py
 
-class Model(nn.Module):     
-  
+class Model(nn.Module):
+
     def __init__(self):
         super().__init__()
-       
-        self.detect = YOLO(DETECTOR_WEIGHTS).predict
-        self.cnn = MODELS[MODEL]()
-        self.cnn.load_state_dict(torch.load(CNN_WEIGHTS, map_location="cpu"))
-        self.cnn.eval()
+        self.cnn = load_cnn(MODEL)
 
-    # param: forward takes a PIL image
-    # return: predicted class index
     def forward(self, image: Image.Image) -> int:
-        # 1. detect cats and dogs
-        result = self.detect(image, conf=DETECTOR_THRESHOLD, classes=[COCO_CAT, COCO_DOG], verbose=False)[0]
-        boxes = result.boxes.xyxy.tolist()
+        """Take a photo and return the predicted class"""
+        #  YOLO finds the animals
+        animals, areas = find_animals(image)
 
-        # 2. no cat or dog found -> reject
-        if len(boxes) == 0:
-            return REJECT
-
-        # 3. cut out every cat and dog and prepare it for the cnn
-        crops = []
-        areas = []
-        for box in boxes :
-            x1, y1, x2, y2 = box  # top left : (x1,y1)  bottom-right : (x2,y2)
-            crop = image.crop((x1,y1,x2,y2))
-            crop = eval_transform(crop)
-            crops.append(crop) 
-            area =  (x2 - x1) * (y2 - y1)  
-            areas.append(area)
-           
-        crops = torch.stack(crops)  # list of tensors -> one tensor  with all the crops 
-
-        # 4. the cnn gives one label per crop
-        scores = self.cnn(crops)
-        labels = scores.argmax(dim=1).tolist() 
-
-        # 5. the largest animal of a target breed wins; if there is none -> reject
-        largest_area = 0
-        prediction = REJECT
-        for i in range (len(labels)):
-            if labels[i] == REJECT_CLASS: 
-                continue
-            if areas[i]> largest_area :
-                prediction = labels[i]
-                largest_area = areas[i]
-
-        return prediction
+        # chosen CNN predicts the breed
+        animal, label = classify(self.cnn, animals, areas)
+        return label
 
 
 if __name__ == "__main__":

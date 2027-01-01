@@ -1,8 +1,13 @@
 """Find the animals in a photo with YOLO."""
 
+from pathlib import Path
+
 from ultralytics import YOLO
 
-from inference import COCO_CAT, COCO_DOG, DETECTOR_THRESHOLD, DETECTOR_WEIGHTS
+DETECTOR_WEIGHTS = Path(__file__).resolve().parent / "yolo26m.pt"
+DETECTOR_THRESHOLD = 0.1
+COCO_CAT, COCO_DOG = 15, 16  # coco class ids
+DETECTOR = YOLO(DETECTOR_WEIGHTS)  # loaded only once, for all photos
 
 
 def calculate_area(box):
@@ -13,8 +18,7 @@ def calculate_area(box):
 
 def find_animals(photo):
     """Find all cats and dogs. Return the cut out animals and how big they are."""
-    detector = YOLO(DETECTOR_WEIGHTS)
-    result = detector(photo, conf=DETECTOR_THRESHOLD, classes=[COCO_CAT, COCO_DOG], verbose=False)[0]
+    result = DETECTOR(photo, conf=DETECTOR_THRESHOLD, classes=[COCO_CAT, COCO_DOG], verbose=False)[0]
     boxes = result.boxes.xyxy.tolist()
 
     # cut out every cat and dog
