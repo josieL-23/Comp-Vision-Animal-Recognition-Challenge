@@ -1,0 +1,13 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Run inference.py",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/project/inference.py",
+            "args": ["--image-folder", "${workspaceFolder}/project/data/final_validation"],
+            "console": "integratedTerminal"
+        }
+    ]
+}
